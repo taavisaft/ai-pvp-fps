@@ -27,6 +27,16 @@ bool Renderer::initLandscape(const char* base) {
     shader.setInt(landscapeMapLoc,8);
     meadowMapLoc=glGetUniformLocation(shader.program,"meadowMap");
     shader.setInt(meadowMapLoc,9);
+    snprintf(p,sizeof(p),"%stextures/road_asphalt.jpg",base);
+    roadSurfaceTex=loadTexture(p);
+    if(!roadSurfaceTex) roadSurfaceTex=loadTexture("textures/road_asphalt.jpg");
+    if(!roadSurfaceTex) return false;
+    shader.setInt(glGetUniformLocation(shader.program,"roadSurfaceMap"),10);
+    snprintf(p,sizeof(p),"%stextures/road_gravel.jpg",base);
+    roadGravelTex=loadTexture(p);
+    if(!roadGravelTex) roadGravelTex=loadTexture("textures/road_gravel.jpg");
+    if(!roadGravelTex) return false;
+    shader.setInt(glGetUniformLocation(shader.program,"roadGravelMap"),11);
     skyPanoramaLoc=glGetUniformLocation(skyShader.program,"panorama");
     skyUsePanoramaLoc=glGetUniformLocation(skyShader.program,"usePanorama");
     skyPanoramaTurnLoc=glGetUniformLocation(skyShader.program,"panoramaTurn");
@@ -114,6 +124,9 @@ void Renderer::destroyLandscape() {
     pondShader.destroy();
     if(meadowSky) glDeleteTextures(1,&meadowSky);
     if(daySky) glDeleteTextures(1,&daySky);
+    if(roadSurfaceTex) glDeleteTextures(1,&roadSurfaceTex);
+    if(roadGravelTex) glDeleteTextures(1,&roadGravelTex);
+    roadSurfaceTex=roadGravelTex=0;
     if(pondTexture) glDeleteTextures(1,&pondTexture);
     if(pondDepth) glDeleteTextures(1,&pondDepth);
     if(pondFBO) glDeleteFramebuffers(1,&pondFBO);

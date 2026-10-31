@@ -339,6 +339,7 @@ vec3 splatTerrain(vec3 p, vec3 an) {
     return col;
 }
 
+#include "training_road.glsl"
 // Lobby-only meadow trial. Worn range and curved footpath share CPU masks.
 float lobbyWear(vec2 p) {
     float range = (1.0-smoothstep(9.0,15.0,abs(p.y))) *
@@ -347,6 +348,9 @@ float lobbyWear(vec2 p) {
     return max(range, trail*.92);
 }
 vec3 lobbyTerrain(vec3 p, vec3 an) {
+    float roadOffset=trainingRoadOffset(p.xz);
+    float roadEdge=(vnoise(p.xz*8.0)-.5)*.12;
+    if(trainingPavementEdge(p.xz)<roadEdge) return trainingPavementColor(p,roadOffset);
     float wear=lobbyWear(p.xz);
     float woodland=woodlandCover(p.xz);
     float rock=smoothstep(.16,.38,1.0-normalize(vNormal).y);
@@ -444,6 +448,7 @@ void main() {
             // Fine soil relief fades before it can shimmer at distance.
             vec2 p = worldPos.xz*9.0;
             float strength = .15*(1.0-smoothstep(5.0,24.0,camDist));
+            strength*=smoothstep(-1.2,0.0,trainingPavementEdge(worldPos.xz));
             vec2 bump = vec2(vnoise(p+vec2(.1,0))-vnoise(p-vec2(.1,0)),
                              vnoise(p+vec2(0,.1))-vnoise(p-vec2(0,.1)));
             n = normalize(n-vec3(bump.x,0,bump.y)*strength);

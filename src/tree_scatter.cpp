@@ -95,7 +95,7 @@ static void scatterTrees(std::vector<TreeInstance>& out) {
             out.push_back({p[0],terrainHeight(p[0],p[1])-.15f,p[1],p[2],
                            mapRand(int(p[0]),int(p[1]),310)*6.2831853f,.91f});
         out.erase(std::remove_if(out.begin(),out.end(),[](const TreeInstance& t) {
-            return khrushchevkaClearance(t.x,t.z,3.0f) || naturePreviewArea(t.x,t.z) || natureFenceClearance(t.x,t.z,2.0f);
+            return trainingPavedDistance(t.x,t.z)<8 || khrushchevkaClearance(t.x,t.z,3.0f) || naturePreviewArea(t.x,t.z) || natureFenceClearance(t.x,t.z,2.0f);
         }),out.end());
         for(const auto& p:NATURE_TREES)
             out.push_back({p.x,terrainHeight(p.x,p.z)-.15f,p.z,NATURE_TREE_HEIGHT,0,.94f});

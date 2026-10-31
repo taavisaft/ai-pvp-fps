@@ -86,6 +86,9 @@ bool bakeSatelliteMap(uint8_t* rgb,float* heights,int side,float half,const Box*
             color=glm::mix(color,glm::vec3(.47f,.43f,.32f),lobbyWear(wx,wz));
         }
         color=glm::mix(color,glm::vec3(.49f,.48f,.42f),rock);
+        if(gMapId==MAP_LOBBY) {
+            if(trainingPavementEdge(wx,wz)<0) color=trainingPavedDistance(wx,wz)<0 ? glm::vec3(.36f,.36f,.35f) : glm::vec3(.37f,.33f,.27f);
+        }
         // Broad relief plus local slope shading makes ridges/valleys readable
         // without invented contours or changing the actual terrain heights.
         float relief=.88f+.20f*smooth(0,180,h);

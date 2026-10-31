@@ -28,6 +28,7 @@ struct Renderer {
     bool reflectionPass=false;
     Shader pondShader;
     GLuint meadowSky=0, daySky=0, pondFBO=0, pondTexture=0, pondDepth=0;
+    GLuint roadSurfaceTex=0, roadGravelTex=0;
     GLint skyPanoramaLoc=-1, skyUsePanoramaLoc=-1;
     GLint landscapeMapLoc=-1, skyPanoramaTurnLoc=-1, meadowMapLoc=-1;
     float hazeCool=0;

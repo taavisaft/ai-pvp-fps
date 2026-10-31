@@ -63,6 +63,24 @@ int main() {
     CHECK(spawn.x*spawn.x+spawn.z*spawn.z > 120*120);
     float spawnEye = terrainHeight(spawn.x,spawn.z)+1.7f;
     CHECK(terrainHeight(0,195) < TRAINING_POND_Y);
+    for(float x:{-55.0f,0.0f,55.0f}) for(float z:{-93.0f,-82.0f,-71.0f}) {
+        CHECK(trainingPavedDistance(x,z)<=0);
+        CHECK(fabsf(terrainHeight(x,z)-KHRUSH_Y)<.001f);
+    }
+    for(int x=60;x<200;++x) {
+        CHECK(trainingPavedDistance(float(x),TRAINING_ACCESS_Z)<0);
+        CHECK(fabsf(terrainHeight(x+1.0f,TRAINING_ACCESS_Z)-terrainHeight(float(x),TRAINING_ACCESS_Z))<.15f);
+    }
+    for(int z=-1000;z<=1000;z+=10) {
+        float x=trainingRoadX((float)z);
+        CHECK(fabsf(trainingRoadOffset(x,(float)z))<.001f);
+        float h=terrainHeight(x,(float)z);
+        CHECK(h>trainingLandscapeHeight(x,(float)z)+.55f);
+        CHECK(h<trainingLandscapeHeight(x,(float)z)+1.05f);
+        CHECK(fabsf(terrainHeight(trainingRoadX(z+1.0f),z+1.0f)-h)<.20f);
+        if(trainingAccessDistance(x+20,(float)z)>29.5f)
+            CHECK(terrainHeight(x+20,(float)z)==trainingLandscapeHeight(x+20,(float)z));
+    }
     // Broad walkable hills retain low fields and the pond basin.
     float fieldMin=100, fieldMax=-100, fieldGrade=0;
     for(int z=-1024;z<=1024;z+=16) for(int x=-1024;x<=1024;x+=16) {
@@ -121,6 +139,10 @@ int main() {
         if(fabsf(x0-KHRUSH_X)<KHRUSH_LENGTH*.5f+43 && fabsf(z0-KHRUSH_Z)<50) continue;
         float range=fabsf(trainingRangeHeight(x1,z1)-trainingRangeHeight(x0,z0));
         float land=fabsf(trainingLandscapeHeight(x1,z1)-trainingLandscapeHeight(x0,z0));
+        if(fminf(trainingAccessDistance(x0,z0)-3.5f,trainingParkingDistance(x0,z0))<26) {
+            CHECK(fabsf(terrainHeight(x1,z1)-terrainHeight(x0,z0))<1.0f);
+            continue;
+        }
         CHECK(fabsf(terrainHeight(x1,z1)-terrainHeight(x0,z0)) < fmaxf(range,land)+.55f);
     }
     CHECK(gTrees.size() > 30000 && gTrees.size() < 64000);
@@ -130,6 +152,8 @@ int main() {
     for (size_t i=0; i<first.size() && i<gTrees.size(); i+=97)
         CHECK(first[i].x==gTrees[i].x && first[i].z==gTrees[i].z && first[i].scale==gTrees[i].scale);
     for (const TreeInstance& tree : gTrees) {
+        CHECK(trainingPavedDistance(tree.x,tree.z)>=8);
+        CHECK(fabsf(trainingRoadOffset(tree.x,tree.z))>=TRAINING_ROAD_BANK);
         CHECK(trainingPondRadius(tree.x,tree.z) > 1.1f);
         float dx=tree.x-spawn.x, dz=tree.z-spawn.z;
         CHECK(dx*dx+dz*dz > 6*6);

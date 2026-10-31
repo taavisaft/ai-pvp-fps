@@ -28,6 +28,7 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
         float h=terrainHeight(x,z);
         if(gMapId==MAP_LOBBY && naturePlantClearing(x,z)>mapRand(key,tz,219)) continue;
         if(gMapId==MAP_LOBBY) {
+            if(trainingPavementEdge(x,z)<.4f) continue;
             if(khrushchevkaClearance(x,z,.6f)) continue;
             if(naturePreviewArea(x,z) &&
                (naturePreviewBareGround(x,z)>mapRand(key,tz,218) ||

@@ -5,6 +5,17 @@
 constexpr float TerrainChunks::LOD_STEP[];
 constexpr float TerrainChunks::LOD_DIST[];
 
+static float roadStep(float x0,float z0,float step) {
+    if(gMapId!=MAP_LOBBY) return step;
+    if(x0<260 && x0+TerrainChunks::CHUNK_SIZE>-72 &&
+       z0<-58 && z0+TerrainChunks::CHUNK_SIZE>-106) return fminf(step,2.0f);
+    for(int i=0;i<=4;++i) {
+        float x=trainingRoadX(z0+i*TerrainChunks::CHUNK_SIZE*.25f);
+        if(x>x0-16 && x<x0+TerrainChunks::CHUNK_SIZE+16) return fminf(step,2.0f);
+    }
+    return step;
+}
+
 static float lod0Step(float x0, float z0) {
     if(gMapId!=MAP_LOBBY) return TerrainChunks::LOD_STEP[0];
     const float half=TerrainChunks::CHUNK_SIZE*.5f;
@@ -54,8 +65,9 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
         if (!c.built[LODS - 1]) {
             ScopedBuildTimer timer(BUILD_TERRAIN);
             float mn, mx;
-            createTerrainPatch(c.lod[LODS - 1], x0, z0, CHUNK_SIZE, CHUNK_SIZE, LOD_STEP[LODS - 1],
-                               1.5f + LOD_STEP[LODS - 1] * 0.5f, terrainHeight, &mn, &mx);
+            float step=roadStep(x0,z0,LOD_STEP[LODS-1]);
+            createTerrainPatch(c.lod[LODS - 1], x0, z0, CHUNK_SIZE, CHUNK_SIZE, step,
+                               1.5f + step * 0.5f, terrainHeight, &mn, &mx);
             c.built[LODS - 1] = true;
             if (!c.boundsKnown) { c.minY = mn; c.maxY = mx; c.boundsKnown = true; }
         }
@@ -64,6 +76,7 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
         if (want < LODS - 1 && !c.built[want] && builds < budget) {
             ScopedBuildTimer timer(BUILD_TERRAIN);
             float step = want == 0 ? lod0Step(x0, z0) : LOD_STEP[want];
+            step=roadStep(x0,z0,step);
             createTerrainPatch(c.lod[want], x0, z0, CHUNK_SIZE, CHUNK_SIZE, step,
                                1.5f + step * 0.5f, terrainHeight);
             c.built[want] = true;

@@ -1,5 +1,6 @@
 #pragma once
 #include "khrushchevka.h"
+#include "training_road.h"
 // Included after terrain noise helpers. Shared by rendering and collision.
 constexpr float TRAINING_POND_Y=6.0f;
 constexpr float TRAINING_POND_Z=184.0f;
@@ -73,5 +74,27 @@ inline float trainingHeight(float x,float z) {
         : trainingRangeHeight(x,z)*(1-blend)+trainingLandscapeHeight(x,z)*blend;
     float edge=fmaxf(fabsf(x-KHRUSH_X)-(KHRUSH_LENGTH*.5f+6),fabsf(z-KHRUSH_Z)-13);
     float pad=1-lobbySmooth(0,36,edge);
-    return h*(1-pad)+KHRUSH_Y*pad;
+    h=h*(1-pad)+KHRUSH_Y*pad;
+    float d=fabsf(trainingRoadOffset(x,z));
+    if(d<TRAINING_ROAD_BANK) {
+        float cx=trainingRoadX(z);
+        float bed=(trainingLandscapeHeight(trainingRoadX(z-8),z-8)+
+                   2*trainingLandscapeHeight(cx,z)+
+                   trainingLandscapeHeight(trainingRoadX(z+8),z+8))*.25f;
+        float crown=.10f*(1-fminf(d/TRAINING_ROAD_HALF,1.0f));
+        float shoulder=.12f*lobbySmooth(TRAINING_ROAD_HALF,TRAINING_ROAD_SHOULDER,d);
+        float blend=1-lobbySmooth(TRAINING_ROAD_SHOULDER,TRAINING_ROAD_BANK,d);
+        h=h*(1-blend)+(bed+.70f+crown-shoulder)*blend;
+    }
+    float access=fminf(trainingAccessDistance(x,z)-3.5f,trainingParkingDistance(x,z));
+    if(access<26) {
+        float end=trainingRoadX(TRAINING_ACCESS_Z);
+        float road=(trainingLandscapeHeight(trainingRoadX(TRAINING_ACCESS_Z-8),TRAINING_ACCESS_Z-8)+
+                    2*trainingLandscapeHeight(end,TRAINING_ACCESS_Z)+
+                    trainingLandscapeHeight(trainingRoadX(TRAINING_ACCESS_Z+8),TRAINING_ACCESS_Z+8))*.25f+.8f;
+        float target=KHRUSH_Y+(road-KHRUSH_Y)*lobbySmooth(60,end,x);
+        float blend=1-lobbySmooth(1.2f,26,access);
+        h=h*(1-blend)+target*blend;
+    }
+    return h;
 }

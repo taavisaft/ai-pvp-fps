@@ -73,6 +73,10 @@ void Renderer::drawWater() {
 
 void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     bindMaterial(*active, materials, MAT_GROUND);   // grass layer on unit 0
+    glActiveTexture(GL_TEXTURE10);
+    glBindTexture(GL_TEXTURE_2D,roadSurfaceTex);
+    glActiveTexture(GL_TEXTURE11);
+    glBindTexture(GL_TEXTURE_2D,roadGravelTex);
     // Rock + dirt layers for the slope/height splat on units 2 and 3.
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, materials.mats[MAT_ROCK].tex);
