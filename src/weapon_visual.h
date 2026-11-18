@@ -39,10 +39,20 @@ inline constexpr WeaponVisual GLOCK19_VIS = {
 };
 
 inline constexpr WeaponVisual KAR98_VIS = {
-    {0.0f, -0.07f, -0.08f}, {0.0f, -0.09f, 0.31f},
-    {0.012f, -0.10f, -0.12f}, {0.0f, -0.02f, 0.80f},
-    {0.0f, -0.050f, 0.30f},
+    {0.0f, -0.055f, -0.12f}, {0.035f, -0.04f, 0.075f},
+    {0.012f, -0.10f, -0.12f}, {0.0f, 0.025f, 0.605f},
+    {0.14f, -0.055f, 0.45f},
 };
+// Imported stock heel and right shoulder pocket, in rifle/torso metres.
+inline const glm::vec3 KAR98_STOCK_CONTACT(-.002f,-.145f,-.490f);
+inline const glm::vec3 KAR98_SHOULDER_POCKET(-.17f,.45f,.09f);
+
+inline glm::mat4 weaponHoldFromProxy(const glm::mat4& proxy,uint8_t id) {
+    glm::mat4 hold=proxy;
+    glm::vec3 offset=id==WEP_KAR98 ? glm::vec3(0,0,-.24f) : glm::vec3(0,-.02f,-.16f);
+    hold[3]=proxy*glm::vec4(offset,1);
+    return hold;
+}
 
 inline const WeaponVisual WEAPON_VIS[WEP_COUNT] = { UZI_VIS, GLOCK19_VIS, KAR98_VIS };
 

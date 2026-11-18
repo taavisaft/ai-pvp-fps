@@ -6,6 +6,7 @@
 #include "player_lod_mesh.h"
 #include "uzi_lod_mesh.h"
 #include "kar98_mesh.h"
+#include "anatomy_mesh.h"
 #include "texture.h"
 #include <cstdio>
 #include <cstdlib>
@@ -100,11 +101,7 @@ bool Renderer::init(const char* title, int w, int h) {
     if (!stand.create(STAND_VERTS, sizeof(STAND_VERTS) / sizeof(float),
                       STAND_IDX, STAND_IDX_COUNT)) return false;
     for (int i = 0; i < PART_COUNT; i++) {
-        const PMeshPart& p = PMESH_PARTS[i];
-        if (!playerPart[i].create(p.verts, p.floatCount, p.idx, p.idxCount, true, false, true)) return false;
-        const PMeshPart& low = PMESH_LOD_PARTS[i];
-        if (!playerLod[i].create(low.verts, low.floatCount, low.idx, low.idxCount,
-                                true, false, true)) return false;
+        if(!buildAnatomyMesh(playerPart[i],i,false) || !buildAnatomyMesh(playerLod[i],i,true)) return false;
     }
     if (!uzi.create(WMESH_UZI_VERTS, sizeof(WMESH_UZI_VERTS) / sizeof(float),
                     WMESH_UZI_IDX, sizeof(WMESH_UZI_IDX) / sizeof(unsigned),
@@ -113,6 +110,7 @@ bool Renderer::init(const char* title, int w, int h) {
                        WLOD_UZI_IDX, sizeof(WLOD_UZI_IDX) / sizeof(unsigned),
                        true, false, true)) return false;
     if (!importedUzi.init(base)) return false;
+    if (!importedKar98.init(base)) return false;
     if (!buildKar98Mesh(kar98)) return false;
     // Heightfield mesh: setMap must have run first (pads + terrain mode set) so the
     // mesh matches the ground the server simulates.
@@ -203,6 +201,7 @@ void Renderer::shutdown() {
     scopeShader.destroy();
     kar98.destroy();
     importedUzi.destroy();
+    importedKar98.destroy();
     uzi.destroy();
     uziLod.destroy();
     for (int i = 0; i < PART_COUNT; i++) playerLod[i].destroy();

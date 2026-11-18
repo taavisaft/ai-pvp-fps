@@ -3,9 +3,9 @@
 #include "playerpose.h"
 #include <glm/gtc/matrix_transform.hpp>
 
-// Lightweight shared rifle silhouette for first- and third-person views.
-static void drawKar98(Renderer& r, const glm::mat4& mount) {
-    r.drawMeshModel(r.kar98, mount, glm::vec3(1.0f));
+// Shared rifle for first- and third-person views.
+static void drawKar98(Renderer& r, const glm::mat4& mount,bool low,bool overlay) {
+    r.importedKar98.draw(r,mount,low,overlay);
 }
 
 
@@ -15,7 +15,7 @@ glm::mat4 playerWeaponHold(const Player& player, float crouch, float ads, const 
                             crouch, ads, anim.phase, anim.amp, boxes, &anim);
     for (int i = 0; i < n; ++i)
         if (boxes[i].part == POSE_GUN_METAL)
-            return glm::translate(boxes[i].M, glm::vec3(0, -.02f, -.16f));
+            return weaponHoldFromProxy(boxes[i].M,player.weaponId);
     return glm::mat4(1.0f);
 }
 
@@ -39,17 +39,17 @@ void drawPlayerSkeleton(Renderer& r, const glm::vec3& pos, float yaw, float pitc
         if (boxes[i].part == POSE_GUN_DARK) continue;
         if (firstPerson && (boxes[i].part == POSE_HEAD || boxes[i].part == POSE_NECK || boxes[i].part == POSE_NOSE)) continue;
         if (boxes[i].part == POSE_GUN_METAL && anim.flash > 0.0f) {
-            glm::mat4 hold = glm::translate(boxes[i].M, glm::vec3(0, -.02f, -.16f));
+            glm::mat4 hold = weaponHoldFromProxy(boxes[i].M,weaponId);
             const WeaponVisual& wv = weaponVisual(weaponId);
             glm::vec3 muzzle = weaponId == WEP_UZI && useImportedUzi()
                 ? glm::vec3(hold * glm::vec4(0, .072f, .323f, 1))
-                : glm::vec3(hold * glm::vec4(wv.fpMuzzle + glm::vec3(0, .03f, .06f), 1));
+                : glm::vec3(hold * glm::vec4(wv.fpMuzzle + (weaponId==WEP_UZI ? glm::vec3(0,.03f,.06f) : glm::vec3(0)), 1));
             r.drawCube(muzzle, glm::vec3(0.16f), {1.0f, 0.85f, 0.35f});
         }
         if (scoped && (boxes[i].part == POSE_GUN_METAL || boxes[i].part == POSE_HAND || boxes[i].part == POSE_ARM)) continue;
         if (weaponId == WEP_KAR98 && boxes[i].part == POSE_GUN_METAL) {
-            glm::mat4 hold = glm::translate(boxes[i].M, glm::vec3(0, -.02f, -.16f));
-            drawKar98(r, hold);
+            glm::mat4 hold = weaponHoldFromProxy(boxes[i].M,weaponId);
+            drawKar98(r, hold,lowDetail,firstPerson);
             continue;
         }
         if (weaponId == WEP_GLOCK19 && boxes[i].part == POSE_GUN_METAL) {
@@ -91,6 +91,11 @@ void drawPlayerSkeleton(Renderer& r, const glm::vec3& pos, float yaw, float pitc
             default:             c = bodyCol;  break;
         }
         glm::mat4 m = boxes[i].M * glm::scale(glm::mat4(1.0f), boxes[i].half * 2.0f);
+        if(part==Renderer::PART_ARM && i+1<n && boxes[i+1].part==POSE_ARM) {
+            float bend=acosf(glm::clamp(glm::dot(glm::vec3(boxes[i].M[1]),glm::vec3(boxes[i+1].M[1])),-1.0f,1.0f));
+            float bulge=1+.12f*sinf(bend);
+            m[0]*=bulge; m[2]*=bulge;
+        }
         // Shared OBB segment frames may be reflected. Cosmetic meshes use an
         // outward, right-handed frame; symmetric hit volumes remain unchanged.
         if (part == Renderer::PART_ARM || part == Renderer::PART_FOREARM ||

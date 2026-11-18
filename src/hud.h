@@ -19,6 +19,7 @@ struct KillFeed {
 };
 
 struct HudState {
+    const char* poseReview=nullptr;
     float    flashTimer = 0.0f;   // red hit flash
     float    deathTimer = 0.0f;   // local respawn countdown while dead
     ProcessUsage processUsage;

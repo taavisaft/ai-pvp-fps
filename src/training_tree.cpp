@@ -61,6 +61,11 @@ bool Vegetation::initTrainingTrees(const char* base) {
             if(type>=8) { if(!importedTree(base,type,low,v,idx)) return false; }
             else if(trainingConifer(type)) vegBuildTrainingSpruce(v,idx,type==7 ? 4 : type,low);
             else vegBuildBroadleaf(v,idx,type-4,low);
+            for(size_t i=0;i<v.size();i+=12) {
+                mesh.radius=fmaxf(mesh.radius,sqrtf(v[i]*v[i]+v[i+2]*v[i+2]));
+                mesh.minY=fminf(mesh.minY,v[i+1]);
+                mesh.maxY=fmaxf(mesh.maxY,v[i+1]);
+            }
             if(low) { upload(mesh.lowVbo,mesh.lowEbo,v,idx); mesh.lowCount=(GLsizei)idx.size(); }
             else { upload(mesh.vbo,mesh.ebo,v,idx); mesh.count=(GLsizei)idx.size(); }
         }

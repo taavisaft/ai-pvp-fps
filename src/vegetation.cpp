@@ -129,7 +129,9 @@ bool Vegetation::init(const char* base, GLuint shadow) {
     glVertexAttribDivisor(5, 1);
     glBindVertexArray(0);
 
-    return initTrainingTrees(base);
+    if(!initTrainingTrees(base)) return false;
+    occlusion.init(base);
+    return true;
 }
 
 // Deterministic spruce scatter: one candidate per ~7 m cell, kept by the pine
@@ -158,6 +160,16 @@ void Vegetation::buildTrees() {
     grid.init(half, cells, 0.0f, yMax);
     for (int i = 0; i < (int)trees.size(); i++)
         grid.insert(trees[i].pos.x, trees[i].pos.z, i);
+    occlusion.reset();
+    for(const Tree& t:trees) {
+        const auto& mesh=trainingSpruce[t.type];
+        float radius=fmaxf(mesh.radius*1.6f,trainingTreeWidth(t.type)*.5f)*t.scale+2.0f;
+        float bottom=(mesh.minY-.4f)*t.scale-2.0f;
+        float top=fmaxf(mesh.maxY+.4f,1.10f)*t.scale+2.0f;
+        occlusion.add(grid.cellIndex(t.pos.x,t.pos.z),
+                      t.pos+glm::vec3(-radius,bottom,-radius),
+                      t.pos+glm::vec3(radius,top,radius));
+    }
     printf("[veg] %d trees (shared scatter)\n", (int)trees.size());
     logTrainingTreeMix();
 }
@@ -230,6 +242,7 @@ void Vegetation::buildBushes() {
 }
 
 void Vegetation::invalidate() {
+    occlusion.reset();
     placed = false;
     landscapeSun = glm::vec3(0);
     trees.clear();
@@ -239,6 +252,7 @@ void Vegetation::invalidate() {
 }
 
 void Vegetation::destroy() {
+    occlusion.destroy();
     destroyMeadow();
     destroyLandscape();
     destroyTrainingTrees();

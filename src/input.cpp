@@ -89,6 +89,7 @@ void pollInput(FrameInput& in, Camera& cam, ConnectPrompt* connectPrompt, Settin
                 else in.quit=true;
                 break;
             case SDLK_f:      in.wireframeToggle = true; break;
+            case SDLK_F7:     in.poseStudyToggle = true; break;
             case SDLK_c:      in.connectRequested = true; break;
             case SDLK_b:      in.fireModeToggle  = true; break;
             case SDLK_g:      in.clearRange      = true; break;

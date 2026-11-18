@@ -1,4 +1,5 @@
 #pragma once
+#include "imported_kar98.h"
 #include "pond_reflection.h"
 #include <SDL.h>
 #include <vector>
@@ -110,6 +111,7 @@ struct Renderer {
     Mesh   playerPart[PART_COUNT];
     Mesh   uzi, uziLod;
     ImportedUzi importedUzi;
+    ImportedKar98 importedKar98;
     Mesh   playerLod[PART_COUNT];
     Mesh   quad2d;   // unit quad for HUD rects
     Font   font;     // bitmap text, HUD pass only

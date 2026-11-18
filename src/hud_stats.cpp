@@ -39,5 +39,9 @@ void drawHUDStats(Renderer& r, const HudState& hud, bool online) {
     snprintf(buf, sizeof(buf), "WEATHER: %s (K)", r.atmosphereName());
     r.drawText(buf, -0.98f, gProfiler.showHud ? 0.46f : 0.73f, 0.028f,
                {0.8f, 0.85f, 0.9f}, 0.85f);
+    if(!online && hud.poseReview) {
+        snprintf(buf,sizeof(buf),"MOVEMENT REVIEW: %s (F7)",hud.poseReview);
+        r.drawText(buf,-.98f,gProfiler.showHud ? .41f : .68f,.028f,{.85f,.85f,.75f},.9f);
+    }
 
 }

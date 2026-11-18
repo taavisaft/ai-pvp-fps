@@ -29,10 +29,12 @@ set(CLIENT_SOURCES
     src/random_runner.cpp
     src/practice_runners.cpp
     src/player_visual.cpp
+    src/anatomy_mesh.cpp
     src/player_visual_effects.cpp
     src/imported_uzi.cpp
     src/uzi_effects.cpp
     src/kar98_mesh.cpp
+    src/imported_kar98.cpp
     src/gl_loader.cpp
     src/shader.cpp
     src/font.cpp
@@ -43,6 +45,7 @@ set(CLIENT_SOURCES
     src/material.cpp
     src/terrain_render.cpp
     src/vegetation.cpp
+    src/tree_occlusion.cpp
     src/vegetation_draw.cpp
     src/landscape_map.cpp
     src/training_meadow_mesh.cpp

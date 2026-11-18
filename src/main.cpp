@@ -25,6 +25,7 @@
 #include "weapon_visual.h"
 #include "playerpose.h"
 #include "player_visual.h"
+#include "pose_study.h"
 #include "perf.h"
 #include "traversal_benchmark.h"
 #include "practice_runners.h"
@@ -306,6 +307,8 @@ int main() {
     // exists) switches to `offlineMap` and (re)places both — also used when a server
     // connection drops, returning you to the lobby.
     glm::vec3 spawn0(0.0f), dummyPos(0.0f);
+    PoseStudy poseStudy;
+    if(const char* mode=getenv("FPS_POSE_STUDY")) poseStudy.mode=glm::clamp(atoi(mode),0,4);
     static GameState offline;             // local practice match vs dummy
     PracticeRunners runners;
     offline.usedMask = 0b11;              // slot 0 = self, slot 1 = dummy
@@ -490,8 +493,13 @@ int main() {
             renderer.setAtmosphere(renderer.atmoPreset + 1);
             printf("atmosphere: %s\n", renderer.atmosphereName());
         }
+        if(input.poseStudyToggle && !net.connected) {
+            if(runners.enabled()) runners.stop(offline,dummyPos);
+            poseStudy.next();anims[1].reset();
+        }
         if (input.clearRange) { decalCount = 0; decalHead = 0; }
         if(input.runnersToggle && !net.connected) {
+            poseStudy.mode=0;
             if(runners.enabled()) runners.stop(offline,dummyPos);
             else runners.start(offline,offline.players[0].pos);
         }
@@ -738,21 +746,20 @@ int main() {
         offline.players[0].lean  = input.state.lean;
         offline.players[0].ads   = input.state.ads;
 
-        // Lobby dummy mimics your pose: aim, lean, stance, and gun — but pinned to
-        // its yard with a fixed facing (so you can study it from any angle), walking
-        // only animates it in place (walk-anim slot mirrored below) and jumps replay
-        // as hops on the spot.
-        if (!online && !runners.enabled() && offline.players[1].alive) {
+        // Normal dummy mirrors aim/stance; F7 reviews actual travelling motion.
+        if (!online && !runners.enabled() && offline.players[1].alive && !poseStudy.mode) {
             const Player& self  = offline.players[0];
             Player&       dummy = offline.players[1];
-            dummy.pitch    = self.pitch;
+            dummy.pitch    = getenv("FPS_DUMMY_ADS") ? 0.0f : self.pitch;
             dummy.lean     = self.lean;
-            dummy.ads      = self.ads;
+            dummy.ads      = getenv("FPS_DUMMY_ADS") ? 1 : self.ads;
             dummy.crouched = self.crouched;
             dummy.weaponId = self.weaponId;
             float air = self.pos.y - terrainHeight(self.pos.x, self.pos.z);
             dummy.pos = dummyPos + glm::vec3(0.0f, air > 0.0f ? air : 0.0f, 0.0f);
         }
+        if(!online && !runners.enabled() && poseStudy.mode)
+            poseStudy.update(offline.players[1],dummyPos,getenv("FPS_SHOT") ? 1.0f/60 : dt);
 
         const GameState* shown = &offline;
         if (online) {
@@ -916,16 +923,17 @@ int main() {
             adsAnim[i] += ((shown->players[i].ads ? 1.0f : 0.0f) - adsAnim[i]) * adsK;
             const Player& pl = shown->players[i];
             bool airborne = pl.pos.y > terrainHeight(pl.pos.x, pl.pos.z) + 0.05f;
-            anims[i].update(pl.pos, airborne, pl.velY, dt);
+            float animDt=!online && i==1 && poseStudy.mode && getenv("FPS_SHOT") ? 1.0f/60 : dt;
+            anims[i].update(pl.pos, airborne, pl.velY, animDt,crouchAnim[i],pl.yaw);
+            anims[i].pose.unarmed=!online && i==1 && poseStudy.unarmed();
         }
-        // The pinned lobby dummy never moves, so hand it your stride instead —
-        // it walks on the spot whenever you walk.
+        // The stationary practice dummy keeps its own ground contacts.
         if (!online && !runners.enabled()) {
-            anims[1].pose = anims[0].pose;
             anims[1].pose.recoil = anims[1].pose.flash = 0.0f;
         }
 
         gameTime += dt;
+        hud.poseReview=!online ? poseStudy.name() : nullptr;
         renderer.setTime(gameTime);
         hud.adsT = vm.adsT;
         // Third-person boom with collision: march back from the head along -front, stop
@@ -957,7 +965,9 @@ int main() {
         // Automated reference runs must render the same view even if desktop
         // mouse/focus events arrive while the benchmark or capture is running.
         if ((refCam || getenv("FPS_POS")) && (getenv("FPS_BENCH") || getenv("FPS_SHOT"))) {
+            float fov=cam.fov;
             applyRefCamera(cam, refCam ? *refCam : captureCamera);
+            cam.fov=fov;
             cam.tpDist = 0.0f;
         }
         traversal.beforeRender(renderer,cam,vm,hud);

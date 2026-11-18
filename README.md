@@ -28,6 +28,7 @@ are available here without launch flags.
 
 Preview: `FPS_REF=countryside FPS_ATMO=clear ./build/game` (`cloudy` for evening).
 Hilltop start: `FPS_REF=overlook ./build/game`.
+Experimental tree occlusion: `FPS_TREE_OCCLUSION=1 ./build/game` (offline, off by default; [measurements](docs/tree-occlusion-2026-11-02.md)).
 Elm collection: [Jagobo, CC BY 4.0](models/textures/elm/ATTRIBUTION.md).
 
 The training map also has a five-storey, 113.6 m Khrushchevka exterior at
@@ -76,6 +77,7 @@ being shot. Use **T** to explore their areas and **M** to find them on the map.
 | T | Teleport to a random safe map location (offline only) |
 | H / F | Toggle hitboxes / wireframe (debug) |
 | F6 | Toggle 15 bots across the map: standing, walking and running (offline only) |
+| F7 | Cycle movement review: unarmed walk, rifle walk, rifle aim, crouch walk, off |
 | Esc | Settings / resume (mouse and ADS sensitivity, invert Y, fullscreen, quit) |
 
 [Roadmap](TODO.md) · [Development notes](docs/development.md) · [Contributing](AGENTS.md)

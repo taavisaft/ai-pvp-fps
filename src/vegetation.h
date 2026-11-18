@@ -7,6 +7,7 @@
 #include "shader.h"
 #include "frustum.h"
 #include "spatial.h"
+#include "tree_occlusion.h"
 #include "meadow_timer.h"
 #include "training_woodland.h"
 #include "nature_plants.h"
@@ -108,6 +109,7 @@ struct Vegetation {
     struct SpruceMesh {
         GLuint vbo=0,ebo=0,lowVbo=0,lowEbo=0,vao[4]{},impostor=0,lobbyImpostor=0;
         GLsizei count=0,lowCount=0;
+        float radius=0,minY=0,maxY=0;
     };
     SpruceMesh trainingSpruce[TRAINING_TREE_TYPES];
     GLint locTrainingTree=-1, locTrainingTreeD=-1;
@@ -129,6 +131,7 @@ struct Vegetation {
     std::vector<Tree> trees;
     std::vector<Tree> bushes;                     // same instance layout as trees
     SpatialGrid       grid;
+    TreeOcclusion     occlusion;
     SpatialGrid       bushGrid;
     bool              placed = false;
     // Instance staging, reused every frame (capacity settles, no steady-state allocs)

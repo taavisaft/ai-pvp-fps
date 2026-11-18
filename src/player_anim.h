@@ -2,10 +2,15 @@
 #include <glm/glm.hpp>
 #include <cmath>
 #include "game.h"
+#include "foot_plant.h"
 
 // Client-only cosmetic animation inputs. The server poses with none of this, so
 // hit regions stay the authoritative rest-stride pose.
 struct PoseAnim {
+    glm::vec3 feet[2]{};
+    glm::vec3 footForward[2]{{0,0,1},{0,0,1}};
+    bool planted=false,unarmed=false;
+    glm::vec3 move{0.0f};   // world-space direction of travel
     float phase   = 0.0f;   // gait cycle, radians
     float amp     = 0.0f;   // 0 still .. 1 walking
     float run     = 0.0f;   // 0 walk .. 1 sprint
@@ -17,11 +22,12 @@ struct PoseAnim {
     float flash   = 0.0f;   // >0 draws the muzzle flash
 };
 
-constexpr float WALK_CYCLE_M = 1.52f;
+constexpr float WALK_CYCLE_M = 1.32f;
 constexpr float RUN_CYCLE_M  = 2.60f;
 constexpr float LAND_RECOVER_S = 0.28f;
 
 struct PlayerAnimState {
+    FootPlants plants;
     PoseAnim  pose;
     float     speed     = 0.0f;
     glm::vec3 prevPos{0.0f};
@@ -30,22 +36,35 @@ struct PlayerAnimState {
 
     void reset() { *this = PlayerAnimState{}; }
 
-    void update(const glm::vec3& pos, bool airborne, float velY, float dt) {
+    void update(const glm::vec3& pos, bool airborne, float velY, float dt,float crouch=0,float yaw=90) {
         float step = dt > 1e-4f ? dt : 1e-4f;
         float sp = 0.0f;
+        glm::vec3 velocity(0);
         if (prevValid) {
             glm::vec3 d = pos - prevPos; d.y = 0.0f;
             sp = glm::length(d) / step;
+            velocity=d/step;
+            if(glm::length(d)>.0001f) pose.move=glm::normalize(d);
         }
         prevPos = pos; prevValid = true;
+        if(speed<.10f && sp>.15f) {
+            pose.phase=1.5707963f;
+            for(auto& foot:plants.feet) foot.wasSwing=false;
+        }
         speed += (sp - speed) * fminf(1.0f, dt * 18.0f);
-        float walk = fminf(1.0f, speed / (MOVE_SPEED * 0.6f));
-        float run  = glm::clamp((speed - MOVE_SPEED) / (SPRINT_SPEED - MOVE_SPEED), 0.0f, 1.0f);
+        float walk = fminf(1.0f, speed / .8f);
+        float run  = glm::clamp((speed - 2.0f) / 2.5f, 0.0f, 1.0f)*(1-crouch);
         pose.amp += (walk - pose.amp) * fminf(1.0f, dt * 10.0f);
         pose.run += (run - pose.run) * fminf(1.0f, dt * 6.0f);
-        float cycle = glm::mix(WALK_CYCLE_M, RUN_CYCLE_M, pose.run);
+        float cycle = glm::mix(WALK_CYCLE_M, RUN_CYCLE_M, pose.run)*glm::mix(1.0f,.55f,crouch);
         pose.phase += speed * (6.2831853f / cycle) * dt;
         if (pose.phase > 62.831853f) pose.phase -= 62.831853f;
+        plants.update(pos,velocity,yaw,pose.phase,cycle,pose.run,crouch,step,airborne);
+        pose.planted=plants.valid;
+        for(int side=0;side<2;++side) {
+            pose.feet[side]=plants.feet[side].point;
+            pose.footForward[side]=plants.feet[side].forward;
+        }
         pose.idleT = pose.amp < 0.05f ? pose.idleT + dt : 0.0f;
         pose.velY = velY;
         if (airborne) {
@@ -102,8 +121,9 @@ inline AnimLayer evalAnim(const PoseAnim& a, float crouch) {
     L.headPitch  -= amp * glm::mix(0.03f, 0.14f, run) + crouch * 0.12f;
     L.gun        += amp * glm::vec3(sway * 0.012f, bob2 * glm::mix(0.015f, 0.035f, run),
                                     sinf(ph * 2.0f + 0.8f) * run * 0.03f);
-    L.stride = glm::mix(glm::mix(0.38f, 0.18f, crouch), 0.46f, run) * amp;
-    L.lift   = glm::mix(glm::mix(0.16f, 0.07f, crouch), 0.30f, run) * amp;
+    float cycle=glm::mix(WALK_CYCLE_M,RUN_CYCLE_M,run)*glm::mix(1.0f,.55f,crouch);
+    L.stride = cycle*.5f*glm::mix(.54f,.34f,run)*amp;
+    L.lift   = glm::mix(glm::mix(.09f,.055f,crouch),.18f,run)*amp;
 
     if (a.airT >= 0.0f) {
         float t = fminf(1.0f, a.airT * 5.0f);

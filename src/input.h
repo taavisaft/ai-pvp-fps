@@ -21,6 +21,7 @@ struct FrameInput {
     int  weaponSelect     = -1;    // weapon id when 1/2 pressed this frame, else -1
     bool hitboxToggle     = false; // H pressed this frame (debug hitbox view)
     bool runnersToggle    = false; // F6: offline crowd of random runners
+    bool poseStudyToggle  = false; // F7: offline movement review
     bool teleportRequested = false; // T: random offline exploration location
     bool mapToggle        = false; // M pressed this frame (full-screen map)
     bool hudToggle        = false; // J pressed this frame (hide/show whole HUD)

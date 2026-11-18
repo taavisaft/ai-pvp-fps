@@ -26,9 +26,14 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     if (landscapeSun != r.sunDir) bakeLandscape(r.sunDir);
     const float zoom=r.reflectionPass ? 1.0f : fmaxf(1.0f,fminf(8.0f,
         r.curProj[1][1]*tanf(glm::radians(HIP_FOV)*.5f)));
-    const float end0=treeL0End_*zoom;
+    const float end0=treeL0End_*(gMapId==MAP_LOBBY ? fminf(zoom,1.5f) : zoom);
     // Imported crowns retain all needle cards; hand off earlier to bound overdraw.
-    const float end1=(gMapId==MAP_LOBBY ? fminf(treeL1End_,70.0f) : treeL1End_)*zoom;
+    // Scope magnification must not promote distant imported crowns to full cards.
+    const float end1=gMapId==MAP_LOBBY ? fminf(treeL1End_,70.0f)*fminf(zoom,2.0f)
+                                           : treeL1End_*zoom;
+    const bool queryTrees=!r.reflectionPass && gMapId==MAP_LOBBY && occlusion.enabled();
+    const bool occlude=queryTrees && !r.wireframe;
+    if(queryTrees) occlusion.collect(r,eye);
     gVegStats.reset();
     // Exclusive tree LODs avoid checkerboard holes in differing silhouettes.
     bufBush.clear();
@@ -38,6 +43,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     const float reach = r.reflectionPass ? 420.0f : treeImpEnd_;
     grid.forEachVisibleWithin(fr, eye, reach, [&](int i) {
         const Tree& t = trees[i];
+        if(occlude && !occlusion.visible(grid.cellIndex(t.pos.x,t.pos.z))) return;
         glm::vec3 d = t.pos - eye;
         float dist = sqrtf(glm::dot(d, d));
         const bool shrub = t.scale < SHRUB_SCALE;
@@ -135,6 +141,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
         glUniform2f(locImpFadeOut, 0.0f, 0.0f);
         drawTrainingTreeStream(speciesImp,TRAINING_IMPOSTOR);
     }
+    if(occlude) occlusion.issue(r,fr,eye);
 }
 
 void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float time,
