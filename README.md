@@ -26,9 +26,18 @@ The game always starts in the offline test lobby: a 2×2 km training landscape
 with a shooting range, flat fields, pond and mixed woodland. All new practice features
 are available here without launch flags.
 
+The debug deer starts about 9 m ahead and left of the default spawn. Walk away
+to lure it. It follows from beyond 8 m, stops around 6 m, and backs away if you
+get too close. Press H for its bullet hitboxes. One hit drops it into a ragdoll,
+and it respawns at the test spot after 12 seconds. Use `FPS_NODEER=1` for a
+rendering comparison without the deer.
+
 Preview: `FPS_REF=countryside FPS_ATMO=clear ./build/game` (`cloudy` for evening).
 Hilltop start: `FPS_REF=overlook ./build/game`.
 Experimental tree occlusion: `FPS_TREE_OCCLUSION=1 ./build/game` (offline, off by default; [measurements](docs/tree-occlusion-2026-11-02.md)).
+Experimental tree impostors: `FPS_TREE_IMPOSTORS=1 FPS_REF=woodland ./build/game`.
+The offline test uses 24 views and coverage-aware filtering for imported spruce and elm-002.
+Set `FPS_TREE_IMPOSTORS=early` to move those trees' normal-FOV mesh handoff from 70 m to 52.5 m at medium quality.
 Elm collection: [Jagobo, CC BY 4.0](models/textures/elm/ATTRIBUTION.md).
 
 The training map also has a five-storey, 113.6 m Khrushchevka exterior at

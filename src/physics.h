@@ -9,6 +9,8 @@ bool aabbHit(glm::vec3 p, glm::vec3 playerPos, bool crouched);
 // `invM` is the cached inverse for sweeps. To test, transform the segment by invM and
 // run segmentAabb against `half` at the origin; to draw, use M * scale(2*half).
 struct HitRegion { glm::mat4 M; glm::mat4 invM; glm::vec3 half; float mult; };
+bool segmentHitRegion(const glm::vec3& start, const glm::vec3& end,
+                      const HitRegion& region, float& fraction);
 
 // Fills the player's hit regions from buildPlayerPose (playerpose.h) — the exact
 // oriented boxes the client renders (FK spine, IK arms + weapon, IK legs), each tagged
@@ -65,6 +67,14 @@ typedef bool (*RewindLookup)(const void* ctx, int pid, float rewindSec,
 // hits and mid-air TTL expiries are not impacts.
 struct Impact { glm::vec3 pos; glm::vec3 normal; };
 
+// An optional offline target. Sweep returns a region and lowers the closest hit
+// fraction on a hit, or returns -1 and leaves the fraction alone on a miss.
+struct PracticeBulletTarget {
+    void* context;
+    int (*sweep)(const void*, const glm::vec3&, const glm::vec3&, float&);
+    void (*hit)(void*, int, const glm::vec3&);
+};
+
 // Integrates bullets (gravity, TTL), checks hits vs players, applies damage/kills.
 // lookup == nullptr: hits tested against current positions (offline/client).
 // lookup != nullptr: hits tested against rewound positions (server lag comp).
@@ -72,4 +82,5 @@ struct Impact { glm::vec3 pos; glm::vec3 normal; };
 // up to maxImpacts; *outCount is advanced. Pass nullptr to skip impact collection.
 void updateBullets(GameState& gs, float dt,
                    RewindLookup lookup = nullptr, const void* ctx = nullptr,
-                   Impact* outImpacts = nullptr, int* outCount = nullptr, int maxImpacts = 0);
+                   Impact* outImpacts = nullptr, int* outCount = nullptr, int maxImpacts = 0,
+                   const PracticeBulletTarget* practiceTarget = nullptr);

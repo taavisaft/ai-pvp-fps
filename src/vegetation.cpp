@@ -67,6 +67,7 @@ bool Vegetation::init(const char* base, GLuint shadow) {
     locStableBroadleaf = glGetUniformLocation(vegSh.program, "stableBroadleaf");
     locImpStableBroadleaf = glGetUniformLocation(impSh.program, "stableBroadleaf");
     locImpSize    = glGetUniformLocation(impSh.program, "impSize");
+    locImpMultiAngle = glGetUniformLocation(impSh.program, "multiAngle");
     locImpFadeIn  = glGetUniformLocation(impSh.program, "fadeIn");
     locImpFadeOut = glGetUniformLocation(impSh.program, "fadeOut");
     impSh.use();

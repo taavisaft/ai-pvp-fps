@@ -120,16 +120,34 @@ GLuint vegMakeVAO(GLuint vbo, GLuint ebo, GLuint inst) {
     return vao;
 }
 
-// Render the LOD0 spruce once into a texture — the far-tree billboard. Bake is
-// raw albedo (veg.frag bake=1); the impostor shader lights it at draw time.
-bool vegBakeImpostor(Vegetation& veg, int texW, int texH, int trainingType, bool lobbyAtlas) {
-    GLuint& texture=lobbyAtlas ? veg.trainingSpruce[trainingType].lobbyImpostor : veg.trainingSpruce[trainingType].impostor;
-    const int views=lobbyAtlas ? 8 : 1;
-    const glm::vec2 size(trainingTreeWidth(trainingType),1.10f);
+// The impostor shader lights the captured LOD0 albedo at draw time.
+bool vegBakeImpostor(Vegetation& veg, int trainingType, TreeImpostorBake mode) {
+    constexpr int texW = 256, texH = 512;
+    auto& mesh = veg.trainingSpruce[trainingType];
+    const bool multiAngle = mode == TreeImpostorBake::MultiAngle;
+    GLuint& texture = multiAngle ? mesh.multiAngleImpostor
+        : mode == TreeImpostorBake::Azimuth ? mesh.lobbyImpostor : mesh.impostor;
+    // Keep the row order and elevations in sync with veg_imp.vert.
+    constexpr float elevations[] = {-20.0f, 0.0f, 25.0f};
+    const int columns = mode == TreeImpostorBake::Side ? 1 : 8;
+    const int rows = multiAngle ? 3 : 1;
+    const int width = texW * columns, height = texH * rows;
+    glm::vec3 bounds(trainingTreeWidth(trainingType), 1.10f, 0.55f);
+    if (multiAngle) {
+        const float halfHeight = (mesh.maxY - mesh.minY) * .5f;
+        float projectedHalf = halfHeight;
+        for (float degrees : elevations) {
+            const float pitch = glm::radians(degrees);
+            projectedHalf = fmaxf(projectedHalf, halfHeight * cosf(pitch) + mesh.radius * fabsf(sinf(pitch)));
+        }
+        // Transparent borders keep neighboring tiles apart under filtering through mip 3.
+        bounds = glm::vec3(2.16f * mesh.radius, 2.16f * projectedHalf, mesh.minY + halfHeight);
+        mesh.multiAngleBounds = bounds;
+    }
     GLuint fbo = 0, depthRb = 0;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, texW*views, texH, 0, GL_RGBA,
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -141,7 +159,7 @@ bool vegBakeImpostor(Vegetation& veg, int texW, int texH, int trainingType, bool
     glGenFramebuffers(1, &fbo);
     glGenRenderbuffers(1, &depthRb);
     glBindRenderbuffer(GL_RENDERBUFFER, depthRb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, texW*views, texH);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                            texture, 0);
@@ -149,20 +167,19 @@ bool vegBakeImpostor(Vegetation& veg, int texW, int texH, int trainingType, bool
                               depthRb);
     bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     if (ok) {
-        glViewport(0, 0, texW*views, texH);
-        // Background: needle green at alpha 0, so linear filtering at the cutout
-        // edge blends toward foliage instead of black fringes.
-        glClearColor(0.08f, 0.13f, 0.07f, 0.0f);
+        glViewport(0, 0, width, height);
+        // The bake writes alpha 1 for surviving fragments. With zeroed gaps, ordinary
+        // mip and bilinear filtering average premultiplied albedo and coverage together.
+        if (multiAngle) glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        else glClearColor(0.08f, 0.13f, 0.07f, 0.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glDisable(GL_CULL_FACE);
 
         veg.vegSh.use();
-        glm::mat4 view = glm::lookAt(glm::vec3(4, 0.55f, 0), glm::vec3(0, 0.55f, 0),
-                                     glm::vec3(0, 1, 0));
-        glm::mat4 proj = glm::ortho(-size.x * 0.5f, size.x * 0.5f,
-                                    -size.y * 0.5f, size.y * 0.5f,
+        const glm::vec3 center(0.0f, bounds.z, 0.0f);
+        glm::mat4 proj = glm::ortho(-bounds.x * 0.5f, bounds.x * 0.5f,
+                                    -bounds.y * 0.5f, bounds.y * 0.5f,
                                     0.1f, 10.0f);
-        veg.vegSh.setMat4(veg.vegSh.locView, view);
         veg.vegSh.setMat4(veg.vegSh.locProj, proj);
         veg.vegSh.setInt(veg.locBake, 1);
         veg.vegSh.setInt(veg.locTrainingTree,trainingTreeShader(trainingType));
@@ -184,13 +201,16 @@ bool vegBakeImpostor(Vegetation& veg, int texW, int texH, int trainingType, bool
         glBindBuffer(GL_ARRAY_BUFFER, veg.streamL0);
         glBufferData(GL_ARRAY_BUFFER, sizeof(inst), inst, GL_STREAM_DRAW);
         glBindVertexArray(veg.trainingSpruce[trainingType].vao[0]);
-        for(int direction=0; direction<views; ++direction) {
-            float angle=direction*6.2831853f/views;
-            glm::vec3 camera(4*cosf(angle),.55f,4*sinf(angle));
-            view=glm::lookAt(camera,glm::vec3(0,.55f,0),glm::vec3(0,1,0));
-            veg.vegSh.setMat4(veg.vegSh.locView,view);
-            glViewport(direction*texW,0,texW,texH);
-            glDrawElementsInstanced(GL_TRIANGLES, veg.trainingSpruce[trainingType].count, GL_UNSIGNED_INT, nullptr, 1);
+        for (int row = 0; row < rows; ++row) {
+            const float pitch = multiAngle ? glm::radians(elevations[row]) : 0.0f;
+            for (int col = 0; col < columns; ++col) {
+                const float yaw = col * 6.2831853f / columns;
+                const glm::vec3 outward(cosf(yaw) * cosf(pitch), sinf(pitch), sinf(yaw) * cosf(pitch));
+                const glm::mat4 view = glm::lookAt(center + 4.0f * outward, center, glm::vec3(0,1,0));
+                veg.vegSh.setMat4(veg.vegSh.locView,view);
+                glViewport(col * texW,row * texH,texW,texH);
+                glDrawElementsInstanced(GL_TRIANGLES, mesh.count, GL_UNSIGNED_INT, nullptr, 1);
+            }
         }
         glBindVertexArray(0);
 

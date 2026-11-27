@@ -5,7 +5,7 @@
 
 // Sweep a segment against one oriented hit region: map both endpoints into the box's
 // local frame (affine, so the entry fraction t is preserved) and run the AABB slab test.
-static bool segmentRegion(const glm::vec3& p0, const glm::vec3& p1,
+bool segmentHitRegion(const glm::vec3& p0, const glm::vec3& p1,
                           const HitRegion& rg, float& tHit) {
     glm::vec3 q0 = glm::vec3(rg.invM * glm::vec4(p0, 1.0f));
     glm::vec3 q1 = glm::vec3(rg.invM * glm::vec4(p1, 1.0f));
@@ -70,7 +70,8 @@ bool spawnBullet(GameState& gs, const glm::vec3& eyePos, const glm::vec3& dir, i
 }
 
 void updateBullets(GameState& gs, float dt, RewindLookup lookup, const void* ctx,
-                   Impact* outImpacts, int* outCount, int maxImpacts) {
+                   Impact* outImpacts, int* outCount, int maxImpacts,
+                   const PracticeBulletTarget* practiceTarget) {
     int active = 0;
     for (int i = 0; i < MAX_BULLETS; i++) {
         Bullet& b = gs.bullets[i];
@@ -143,15 +144,25 @@ void updateBullets(GameState& gs, float dt, RewindLookup lookup, const void* ctx
             int nr = playerHitRegions(hitPos, hitCrouched, hitYaw, hitPitch, hitLean,
                                       hitAds, hitWeapon, rg);
             for (int k = 0; k < nr; k++)
-                if (segmentRegion(p0, p1, rg[k], t) && t < bestT) {
+                if (segmentHitRegion(p0, p1, rg[k], t) && t < bestT) {
                     bestT = t; hitPid = pid; hitMult = rg[k].mult;
                 }
         }
 
+        int region = practiceTarget ? practiceTarget->sweep(practiceTarget->context, p0, p1, bestT) : -1;
         if (bestT <= 1.0f) {                        // something stopped the bullet
             glm::vec3 impact = p0 + (p1 - p0) * bestT;
             b.pos    = impact;
             b.active = false;
+            if (region >= 0) {
+                practiceTarget->hit(practiceTarget->context, region, glm::normalize(b.vel));
+                if (b.ownerID >= 0) {
+                    Player& shooter = gs.players[b.ownerID];
+                    shooter.hits++;
+                    shooter.lastHitPos = impact;
+                }
+                continue;
+            }
             if (hitPid < 0 && outImpacts && outCount && *outCount < maxImpacts) {
                 // World surface: record the impact + outward normal for a decal. Box
                 // normal = the face nearest the impact point; ground = straight up.

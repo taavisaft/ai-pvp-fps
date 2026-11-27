@@ -1,7 +1,5 @@
 #version 330 core
-// Impostor shading: albedo from the bake atlas, lit by a flat approximation of
-// the daylight terms (impostors start past 280 m — per-pixel normals would be
-// invisible there), then the same cloud/fog/grade chain as every world shader.
+// The baked albedo uses approximate crown lighting and the world's cloud and fog terms.
 in vec3  worldPos;
 in vec2  vUV;
 in float vTint;
@@ -60,6 +58,7 @@ vec3 grade(vec3 c) {
 }
 
 uniform int stableBroadleaf;
+uniform int multiAngle;
 #include "broadleaf_light.glsl"
 uniform float clipWater;
 void main() {
@@ -68,17 +67,19 @@ void main() {
     vec4 texel = texture(impTex, vUV);
     float coverage = clamp((texel.a - 0.3) / max(fwidth(texel.a), 0.0001) + 0.5, 0.0, 1.0);
     if (coverage < 0.5) discard;
+    if (multiAngle == 1) texel.rgb /= texel.a;
 
     // Flat light: averaged sun + hemispheric ambient, tuned to sit level with the
     // mesh LODs' per-normal lighting so the dither band doesn't shift brightness.
-    float localU=stableBroadleaf==1 ? fract(vUV.x*8.0) : vUV.x;
+    float localU=(stableBroadleaf==1 || multiAngle==1) ? fract(vUV.x*8.0) : vUV.x;
+    float localV=multiAngle==1 ? fract(vUV.y*3.0) : vUV.y;
     float side = clamp(0.5 + (localU - 0.5) * 1.6 * vSide, 0.0, 1.0);
-    float crownLight = mix(0.22, 0.95, side) * mix(0.70, 1.10, vUV.y);
-    float neighbours = 1.0 - 0.8 * vShade * (1.0 - 0.75 * vUV.y);
+    float crownLight = mix(0.22, 0.95, side) * mix(0.70, 1.10, localV);
+    float neighbours = 1.0 - 0.8 * vShade * (1.0 - 0.75 * localV);
     vec3 hue = mix(vec3(0.94, 1.0, 0.92), vec3(1.06, 1.0, 0.90), vHue);
     vec3 lit3 = texel.rgb * vTint * hue
               * (sunColor * crownLight * neighbours * cloudShadow(worldPos.xz, time)
-                 + mix(groundAmbient, skyZenith, 0.72) * mix(0.72, 1.0, vUV.y));
+                 + mix(groundAmbient, skyZenith, 0.72) * mix(0.72, 1.0, localV));
 
     if (stableBroadleaf == 1)
         lit3 = texel.rgb * vTint * broadleafLight(cloudShadow(worldPos.xz, time));

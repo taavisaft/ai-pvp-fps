@@ -97,6 +97,8 @@ struct Vegetation {
     GLint locStableBroadleaf = -1, locImpStableBroadleaf = -1;
     GLint locWindD = -1;                       // vegDepthSh windAmp
     GLint locImpSize = -1, locImpFadeIn = -1, locImpFadeOut = -1;  // impSh
+    GLint locImpMultiAngle = -1;
+    bool earlyTreeImpostors = false;
 
     // Geometry: shared vertex/index buffers; one VAO per (mesh, instance stream).
     GLuint  bushVbo = 0, bushEbo = 0;   GLsizei bushIdx = 0;
@@ -108,6 +110,8 @@ struct Vegetation {
     GLuint trainingBranchTex=0,trainingBroadleafTex=0,importedTreeTex[3]{};
     struct SpruceMesh {
         GLuint vbo=0,ebo=0,lowVbo=0,lowEbo=0,vao[4]{},impostor=0,lobbyImpostor=0;
+        GLuint multiAngleImpostor=0;
+        glm::vec3 multiAngleBounds{}; // width, height, vertical center at scale 1
         GLsizei count=0,lowCount=0;
         float radius=0,minY=0,maxY=0;
     };
@@ -160,7 +164,8 @@ struct Vegetation {
 void   vegBuildTrainingMeadow(std::vector<float>& v, std::vector<unsigned>& idx, bool far);
 void   vegBuildBush(std::vector<float>& v, std::vector<unsigned>& idx);
 GLuint vegMakeVAO(GLuint vbo, GLuint ebo, GLuint inst);   // 10-float verts + stream
-bool   vegBakeImpostor(Vegetation& veg, int texW, int texH, int trainingType, bool lobbyAtlas=false);
+enum class TreeImpostorBake { Side, Azimuth, MultiAngle };
+bool   vegBakeImpostor(Vegetation& veg, int type, TreeImpostorBake mode);
 // GLSL-mirror of basic.frag's fbm (same float math) so CPU placement masks agree
 // with the shader's dirt-field / dry-patch regions.
 float  vegFbm(float x, float y);

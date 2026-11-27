@@ -28,6 +28,10 @@ set(CLIENT_SOURCES
     src/offline_teleport.cpp
     src/random_runner.cpp
     src/practice_runners.cpp
+    src/practice_deer.cpp
+    src/practice_deer_follow.cpp
+    src/practice_deer_ragdoll.cpp
+    src/practice_deer_draw.cpp
     src/player_visual.cpp
     src/anatomy_mesh.cpp
     src/player_visual_effects.cpp
@@ -155,6 +159,13 @@ if(BUILD_TESTING)
     target_include_directories(practice_runners_tests PRIVATE src)
     target_link_libraries(practice_runners_tests PRIVATE glm::glm)
     add_test(NAME practice_runners COMMAND practice_runners_tests)
+    add_executable(practice_deer_tests tests/practice_deer_tests.cpp
+        src/practice_deer.cpp src/practice_deer_follow.cpp src/practice_deer_ragdoll.cpp src/physics.cpp src/projectiles.cpp
+        src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp
+        src/khrushchevka_details.cpp)
+    target_include_directories(practice_deer_tests PRIVATE src)
+    target_link_libraries(practice_deer_tests PRIVATE glm::glm)
+    add_test(NAME practice_deer COMMAND practice_deer_tests)
     add_executable(player_anim_tests tests/player_anim_tests.cpp
         src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(player_anim_tests PRIVATE src)

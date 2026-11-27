@@ -33,6 +33,8 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
                                            : treeL1End_*zoom;
     const bool queryTrees=!r.reflectionPass && gMapId==MAP_LOBBY && occlusion.enabled();
     const bool occlude=queryTrees && !r.wireframe;
+    const bool earlyImpostors = earlyTreeImpostors && gMapId == MAP_LOBBY;
+    const float earlyHandoff = fmaxf(end0, end1 * .75f);
     if(queryTrees) occlusion.collect(r,eye);
     gVegStats.reset();
     // Exclusive tree LODs avoid checkerboard holes in differing silhouettes.
@@ -47,10 +49,11 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
         glm::vec3 d = t.pos - eye;
         float dist = sqrtf(glm::dot(d, d));
         const bool shrub = t.scale < SHRUB_SCALE;
-        if (shrub && dist < end1) { pushTree(speciesShrub[t.type], t); gVegStats.treesL1++; }
+        const float handoff = earlyImpostors && trainingSpruce[t.type].multiAngleImpostor ? earlyHandoff : end1;
+        if (shrub && dist < handoff) { pushTree(speciesShrub[t.type], t); gVegStats.treesL1++; }
         if (!shrub && dist < end0 && !r.reflectionPass) { pushTree(speciesL0[t.type], t); gVegStats.treesL0++; }
-        if (!shrub && (dist >= end0 || r.reflectionPass) && dist < end1) { pushTree(speciesL1[t.type], t); gVegStats.treesL1++; }
-        if (dist >= end1 && dist < reach) { pushTree(speciesImp[t.type], t); gVegStats.treesImp++; }
+        if (!shrub && (dist >= end0 || r.reflectionPass) && dist < handoff) { pushTree(speciesL1[t.type], t); gVegStats.treesL1++; }
+        if (dist >= handoff && dist < reach) { pushTree(speciesImp[t.type], t); gVegStats.treesImp++; }
     });
     bushGrid.forEachVisible(fr, [&](int i) {
         const Tree& t = bushes[i];

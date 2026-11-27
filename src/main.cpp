@@ -29,6 +29,7 @@
 #include "perf.h"
 #include "traversal_benchmark.h"
 #include "practice_runners.h"
+#include "practice_deer.h"
 #include "offline_teleport.h"
 #include "settings_menu.h"
 #include "app_resources.h"
@@ -152,7 +153,7 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
                         const PlayerAnimState* anims,
                         const float* crouchAnim, const float* adsAnim,
                         bool showHitboxes, bool fullMap, bool showHud,
-                        bool thirdPerson, const Ragdoll* ragdolls) {
+                        bool thirdPerson, const Ragdoll* ragdolls, const PracticeDeer* deer) {
     static const glm::vec3 COLOR_BLOB = {0.16f, 0.27f, 0.16f};  // ground, darkened
 
     static bool diagOnce = false;
@@ -186,6 +187,7 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
     Frustum camFr = Frustum::fromVP(cam.proj(r.aspect()) * cam.view());
     drawWorldGeometry(r, gs, localID, anims, crouchAnim, adsAnim,
                       thirdPerson, ragdolls, camFr, cam.eye, vm.uzi.boltOffset());
+    if (deer) deer->draw(r, camFr, showHitboxes);
     gProfiler.endPass(PASS_WORLD);
     if (!diagOnce) printf("[diag] after world\n");
     if (!diagOnce) printf("[diag] A: water\n");
@@ -311,6 +313,9 @@ int main() {
     if(const char* mode=getenv("FPS_POSE_STUDY")) poseStudy.mode=glm::clamp(atoi(mode),0,4);
     static GameState offline;             // local practice match vs dummy
     PracticeRunners runners;
+    PracticeDeer deer;
+    const bool deerEnabled = getenv("FPS_NODEER") == nullptr;
+    const PracticeBulletTarget deerTarget = deer.bulletTarget();
     offline.usedMask = 0b11;              // slot 0 = self, slot 1 = dummy
     static GameState display;             // what gets rendered when online
 
@@ -346,6 +351,7 @@ int main() {
         dummyPos   = gMapId==MAP_LOBBY ? glm::vec3(20,0,7) : spawn0+off;
         spawn0.y   = terrainHeight(spawn0.x, spawn0.z);
         dummyPos.y = terrainHeight(dummyPos.x, dummyPos.z);
+        if (deerEnabled && gMapId == MAP_LOBBY) deer.reset(spawn0);
         offline.players[0] = Player{};
         offline.players[1] = Player{};
         offline.players[0].pos = spawn0;
@@ -727,7 +733,10 @@ int main() {
                 // online. Wall, cover, ground — every surface marks the same way.
                 Impact imp[NET_MAX_IMPACTS];
                 int impCount = 0;
-                updateBullets(offline, FIXED_DT, nullptr, nullptr, imp, &impCount, NET_MAX_IMPACTS);
+                const bool hasDeer = deerEnabled && gMapId == MAP_LOBBY;
+                if (hasDeer) deer.tick(FIXED_DT, self);
+                updateBullets(offline, FIXED_DT, nullptr, nullptr, imp, &impCount, NET_MAX_IMPACTS,
+                              hasDeer ? &deerTarget : nullptr);
                 for (int k = 0; k < impCount; k++) addDecal(imp[k].pos, imp[k].normal);
                 if (!runners.enabled() && !dummy.alive) {            // offline dummy respawn
                     dummy.respawnTimer -= FIXED_DT;
@@ -974,7 +983,8 @@ int main() {
         Uint64 renderStart = SDL_GetPerformanceCounter();
         renderScene(renderer, cam, *shown, localID, hud, input.scoreboardHeld, online, vm,
                     decals, decalCount, connectPrompt, lobby, settings, anims,
-                    crouchAnim, adsAnim, showHitboxes, fullMap, showHud, thirdPerson, ragdolls);
+                    crouchAnim, adsAnim, showHitboxes, fullMap, showHud, thirdPerson, ragdolls,
+                    !online && deerEnabled && gMapId == MAP_LOBBY ? &deer : nullptr);
         float renderMs = (float)(SDL_GetPerformanceCounter() - renderStart) * 1000.0f /
                          (float)SDL_GetPerformanceFrequency();
         if(traversal.afterFrame(now,renderer)) running=false;
