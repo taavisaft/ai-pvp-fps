@@ -19,3 +19,7 @@ _RESOURCES/
 # Blender/Python authoring caches
 __pycache__/
 *.blend1
+
+# Wolf lab output (FPS_WOLF_LAB=1)
+wolf-lab/
+wolf-tuning.txt

@@ -30,8 +30,27 @@ set(CLIENT_SOURCES
     src/practice_runners.cpp
     src/practice_deer.cpp
     src/practice_deer_follow.cpp
+    src/animal_path.cpp
+    src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp
+    src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp
+    src/quadruped_body.cpp
+    src/practice_wolf.cpp
+    src/practice_wolf_draw.cpp
+    src/practice_wolf_body.cpp
+    src/practice_wolf_hunt.cpp src/practice_wolf_attack.cpp
+    src/practice_prey.cpp
+    src/practice_prey_draw.cpp
+    src/quadruped_ragdoll.cpp
+    src/quadruped_contact.cpp
     src/practice_deer_ragdoll.cpp
     src/practice_deer_draw.cpp
+    src/practice_deer_model.cpp
+    src/skinned_animal_model.cpp
+    src/wolf_lab.cpp
+    src/wolf_lab_tuning.cpp
+    src/wolf_lab_draw.cpp
+    src/wolf_lab_menu.cpp
+    src/wolf_lab_actions.cpp
     src/player_visual.cpp
     src/anatomy_mesh.cpp
     src/player_visual_effects.cpp
@@ -160,12 +179,33 @@ if(BUILD_TESTING)
     target_link_libraries(practice_runners_tests PRIVATE glm::glm)
     add_test(NAME practice_runners COMMAND practice_runners_tests)
     add_executable(practice_deer_tests tests/practice_deer_tests.cpp
-        src/practice_deer.cpp src/practice_deer_follow.cpp src/practice_deer_ragdoll.cpp src/physics.cpp src/projectiles.cpp
+        src/practice_deer.cpp src/practice_deer_follow.cpp src/animal_path.cpp src/practice_deer_ragdoll.cpp src/physics.cpp src/projectiles.cpp
         src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp
         src/khrushchevka_details.cpp)
     target_include_directories(practice_deer_tests PRIVATE src)
     target_link_libraries(practice_deer_tests PRIVATE glm::glm)
     add_test(NAME practice_deer COMMAND practice_deer_tests)
+    add_executable(quadruped_gait_tests tests/quadruped_gait_tests.cpp
+        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp src/practice_wolf.cpp
+        src/practice_wolf_body.cpp src/practice_wolf_hunt.cpp src/practice_wolf_attack.cpp src/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
+        src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp
+        src/khrushchevka.cpp src/khrushchevka_details.cpp)
+    target_include_directories(quadruped_gait_tests PRIVATE src)
+    target_link_libraries(quadruped_gait_tests PRIVATE glm::glm)
+    add_test(NAME quadruped_gait COMMAND quadruped_gait_tests)
+    add_executable(quadruped_ragdoll_tests tests/quadruped_ragdoll_tests.cpp
+        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp src/practice_wolf.cpp
+        src/practice_wolf_body.cpp src/practice_wolf_hunt.cpp src/practice_wolf_attack.cpp src/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
+        src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp
+        src/khrushchevka.cpp src/khrushchevka_details.cpp)
+    target_include_directories(quadruped_ragdoll_tests PRIVATE src)
+    target_link_libraries(quadruped_ragdoll_tests PRIVATE glm::glm)
+    add_test(NAME quadruped_ragdoll COMMAND quadruped_ragdoll_tests)
+    add_executable(wolf_coverage tools/wolf/wolf_coverage.cpp
+        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp
+        src/quadruped_ragdoll.cpp src/quadruped_contact.cpp)
+    target_include_directories(wolf_coverage PRIVATE src)
+    target_link_libraries(wolf_coverage PRIVATE glm::glm)
     add_executable(player_anim_tests tests/player_anim_tests.cpp
         src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(player_anim_tests PRIVATE src)

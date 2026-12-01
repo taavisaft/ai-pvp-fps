@@ -30,6 +30,9 @@
 #include "traversal_benchmark.h"
 #include "practice_runners.h"
 #include "practice_deer.h"
+#include "practice_wolf.h"
+#include "practice_targets.h"
+#include "wolf_lab.h"
 #include "offline_teleport.h"
 #include "settings_menu.h"
 #include "app_resources.h"
@@ -153,7 +156,8 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
                         const PlayerAnimState* anims,
                         const float* crouchAnim, const float* adsAnim,
                         bool showHitboxes, bool fullMap, bool showHud,
-                        bool thirdPerson, const Ragdoll* ragdolls, const PracticeDeer* deer) {
+                        bool thirdPerson, const Ragdoll* ragdolls, const PracticeDeer* deer,
+                        const PracticeWolf* wolf, const PracticePrey* prey, const WolfLab* lab) {
     static const glm::vec3 COLOR_BLOB = {0.16f, 0.27f, 0.16f};  // ground, darkened
 
     static bool diagOnce = false;
@@ -168,6 +172,10 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
     Frustum sunFr = Frustum::fromVP(r.lightSpace);
     drawWorldGeometry(r, gs, localID, anims, crouchAnim, adsAnim,
                       thirdPerson, ragdolls, sunFr, cam.eye, vm.uzi.boltOffset());
+    if (deer) deer->draw(r, sunFr, false);
+    if (wolf) wolf->draw(r, sunFr, false);
+    if (prey) prey->draw(r, sunFr, false);
+    if (lab) lab->draw(r, sunFr);
     r.endShadowPass();
     gProfiler.endPass(PASS_SHADOW);
 
@@ -188,6 +196,9 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
     drawWorldGeometry(r, gs, localID, anims, crouchAnim, adsAnim,
                       thirdPerson, ragdolls, camFr, cam.eye, vm.uzi.boltOffset());
     if (deer) deer->draw(r, camFr, showHitboxes);
+    if (wolf) wolf->draw(r, camFr, showHitboxes);
+    if (prey) prey->draw(r, camFr, showHitboxes);
+    if (lab) lab->draw(r, camFr);
     gProfiler.endPass(PASS_WORLD);
     if (!diagOnce) printf("[diag] after world\n");
     if (!diagOnce) printf("[diag] A: water\n");
@@ -234,11 +245,12 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
         gWeaponId == WEP_KAR98 && vm.adsT > 0.85f)
         r.drawScope(glm::clamp((vm.adsT - 0.85f) / 0.15f, 0.0f, 1.0f));
     if (!diagOnce) printf("[diag] F: hud\n");
-    if (showHud) {
+    if (showHud && !lab) {
         gProfiler.beginPass(PASS_HUD);
         drawHUD(r, gs, localID, hud, scoreboard, online, fullMap);
         gProfiler.endPass(PASS_HUD);
     }
+    if (lab && showHud) lab->drawHud(r);
     if (!diagOnce) printf("[diag] G: connect prompt\n");
     drawConnectPrompt(r, connectPrompt, lobby);
     settings.draw(r,cam);
@@ -314,8 +326,20 @@ int main() {
     static GameState offline;             // local practice match vs dummy
     PracticeRunners runners;
     PracticeDeer deer;
-    const bool deerEnabled = getenv("FPS_NODEER") == nullptr;
+    static WolfLab lab;
+    lab.active = getenv("FPS_WOLF_LAB") != nullptr;    // movement lab replaces the lobby animals
+    const bool deerEnabled = getenv("FPS_NODEER") == nullptr && !lab.active;
+    PracticeWolf wolf;
+    const bool wolfEnabled = getenv("FPS_NOWOLF") == nullptr && !lab.active;
+    if ((wolfEnabled || lab.active) && !getenv("FPS_WOLF_BOXES")) renderer.wolfModel.init("wolf");
+    const PracticeBulletTarget wolfTarget = wolf.bulletTarget();
+    static PracticePrey prey;
+    const bool preyEnabled = getenv("FPS_NOPREY") == nullptr && !lab.active;
+    const PracticeBulletTarget preyTarget = prey.bulletTarget();
+    if (preyEnabled && !getenv("FPS_DEER_SKELETON")) renderer.preyModel.init();
+    PracticeTargets practiceTargets;
     const PracticeBulletTarget deerTarget = deer.bulletTarget();
+    if (deerEnabled && !getenv("FPS_DEER_SKELETON")) renderer.deerModel.init();
     offline.usedMask = 0b11;              // slot 0 = self, slot 1 = dummy
     static GameState display;             // what gets rendered when online
 
@@ -352,6 +376,9 @@ int main() {
         spawn0.y   = terrainHeight(spawn0.x, spawn0.z);
         dummyPos.y = terrainHeight(dummyPos.x, dummyPos.z);
         if (deerEnabled && gMapId == MAP_LOBBY) deer.reset(spawn0);
+        if (wolfEnabled && gMapId == MAP_LOBBY) wolf.reset(spawn0);
+        if (preyEnabled && gMapId == MAP_LOBBY) prey.reset(spawn0);
+        if (lab.active && gMapId == MAP_LOBBY) lab.init(spawn0);
         offline.players[0] = Player{};
         offline.players[1] = Player{};
         offline.players[0].pos = spawn0;
@@ -482,6 +509,12 @@ int main() {
         if (dt > 0.05f) dt = 0.05f;   // cap to avoid spiral
 
         pollInput(input, cam, &connectPrompt, &settings);
+        if (lab.active) {    // the lab owns the keyboard: the player stands still
+            InputState& s = input.state;
+            s.w = s.a = s.s = s.d = s.shoot = s.shootHeld = s.sprint = s.jump = s.crouch = false;
+            s.ads = s.reload = s.leanLeft = s.leanRight = false;
+            input.weaponSelect = -1;
+        }
         static const bool scripted = traversal.enabled() || getenv("FPS_SHOT") || getenv("FPS_BENCH");
         if(scripted) {
             bool quit=input.quit; input=FrameInput{}; input.quit=quit;
@@ -735,8 +768,23 @@ int main() {
                 int impCount = 0;
                 const bool hasDeer = deerEnabled && gMapId == MAP_LOBBY;
                 if (hasDeer) deer.tick(FIXED_DT, self);
+                const bool hasWolf = wolfEnabled && gMapId == MAP_LOBBY;
+                const bool hasPrey = preyEnabled && gMapId == MAP_LOBBY;
+                if (hasPrey) {
+                    // The deer flees whichever is nearer: the wolf or the player.
+                    const glm::vec3 deerAt = prey.position();
+                    const bool wolfNearer = hasWolf && glm::distance(wolf.position(), deerAt)
+                                                       < glm::distance(self.pos, deerAt);
+                    prey.tick(FIXED_DT, wolfNearer ? wolf.position() : self.pos, hasWolf && wolf.chasing());
+                }
+                if (hasWolf) wolf.tick(FIXED_DT, self, hasPrey ? &prey : nullptr);
+                practiceTargets.count = 0;
+                if (hasDeer) practiceTargets.add(deerTarget);
+                if (hasWolf) practiceTargets.add(wolfTarget);
+                if (hasPrey) practiceTargets.add(preyTarget);
+                const PracticeBulletTarget shotTargets = practiceTargets.combined();
                 updateBullets(offline, FIXED_DT, nullptr, nullptr, imp, &impCount, NET_MAX_IMPACTS,
-                              hasDeer ? &deerTarget : nullptr);
+                              practiceTargets.count ? &shotTargets : nullptr);
                 for (int k = 0; k < impCount; k++) addDecal(imp[k].pos, imp[k].normal);
                 if (!runners.enabled() && !dummy.alive) {            // offline dummy respawn
                     dummy.respawnTimer -= FIXED_DT;
@@ -979,12 +1027,18 @@ int main() {
             cam.fov=fov;
             cam.tpDist = 0.0f;
         }
+        const bool labOn = lab.active && !online && gMapId == MAP_LOBBY;
+        if (labOn) lab.update(dt, cam);
         traversal.beforeRender(renderer,cam,vm,hud);
         Uint64 renderStart = SDL_GetPerformanceCounter();
         renderScene(renderer, cam, *shown, localID, hud, input.scoreboardHeld, online, vm,
                     decals, decalCount, connectPrompt, lobby, settings, anims,
                     crouchAnim, adsAnim, showHitboxes, fullMap, showHud, thirdPerson, ragdolls,
-                    !online && deerEnabled && gMapId == MAP_LOBBY ? &deer : nullptr);
+                    !online && deerEnabled && gMapId == MAP_LOBBY ? &deer : nullptr,
+                    !online && wolfEnabled && gMapId == MAP_LOBBY ? &wolf : nullptr,
+                    !online && preyEnabled && gMapId == MAP_LOBBY ? &prey : nullptr,
+                    labOn ? &lab : nullptr);
+        if (const char* labShot = labOn ? lab.takeSnapshot() : nullptr) dumpFrame(renderer, labShot);
         float renderMs = (float)(SDL_GetPerformanceCounter() - renderStart) * 1000.0f /
                          (float)SDL_GetPerformanceFrequency();
         if(traversal.afterFrame(now,renderer)) running=false;

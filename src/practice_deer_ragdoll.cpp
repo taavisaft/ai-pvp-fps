@@ -58,6 +58,33 @@ glm::vec3 contactCorrection(glm::vec3 point, float radius, const int* boxes, int
 float bendSpan(float a, float b, float degrees) {
     return sqrtf(fmaxf(0, a * a + b * b - 2.f * a * b * cosf(glm::radians(degrees))));
 }
+
+glm::vec3 antlerContact(glm::vec3 poll, glm::vec3 muzzle, glm::vec3 width,
+                        const int* boxes, int count) {
+    glm::vec3 axis = muzzle - poll;
+    if (glm::dot(axis, axis) < .0001f) return glm::vec3(0);
+    axis = glm::normalize(axis);
+    width -= axis * glm::dot(axis, width);
+    if (glm::dot(width, width) < .0001f) return glm::vec3(0);
+    width = glm::normalize(width);
+    const glm::vec3 above = glm::cross(axis, width);
+    // Orient the rack with the head. Its bind head points forward and down.
+    const glm::vec3 up = above * .922f - axis * .388f;
+    const glm::vec3 forward = axis * .922f + above * .388f;
+    // Sparse contacts on each outer beam and the tallest tines.
+    constexpr glm::vec3 tips[] = {{.329f, .292f, -.437f}, {.341f, .483f, -.178f},
+                                 {.360f, .407f, -.367f}, {.182f, .234f, .126f},
+                                 {.075f, .198f, .188f}, {.311f, .238f, -.073f}};
+    glm::vec3 correction(0);
+    for (float side : {-1.f, 1.f}) {
+        for (glm::vec3 tip : tips) {
+            glm::vec3 point = poll + width * (tip.x * side) + up * tip.y + forward * tip.z;
+            glm::vec3 delta = contactCorrection(point, .032f, boxes, count);
+            if (glm::dot(delta, delta) > glm::dot(correction, correction)) correction = delta;
+        }
+    }
+    return correction;
+}
 }
 
 void PracticeDeer::collapse(int hit, const glm::vec3& direction) {
@@ -77,6 +104,8 @@ void PracticeDeer::collapse(int hit, const glm::vec3& direction) {
         radii[bone.a] = fmaxf(radii[bone.a], radius);
         radii[bone.b] = fmaxf(radii[bone.b], radius);
     }
+    for (int hip : {FrontLeft, FrontRight, HindLeft, HindRight})
+        radii[hip + 3] = .052f;
 
     auto brace = [&](int a, int b) {
         float length = glm::length(joints[a] - joints[b]);
@@ -170,6 +199,25 @@ void PracticeDeer::stepCorpse(float dt) {
                 if (delta == glm::vec3(0)) continue;
                 joints[i] += delta;
                 touching[i] = true;
+            }
+            glm::vec3 width = joints[FrontRight] - joints[FrontLeft] + joints[HindRight] - joints[HindLeft];
+            glm::vec3 torsoUp = glm::cross(joints[Chest] - joints[Pelvis], width);
+            if (glm::dot(torsoUp, torsoUp) > .0001f) {
+                // The textured torso extends below the connecting spine bones.
+                torsoUp = glm::normalize(torsoUp);
+                glm::vec3 belly = glm::mix(joints[Pelvis], joints[Chest], .56f) - torsoUp * .14f;
+                glm::vec3 delta = contactCorrection(belly, .18f, nearby, count);
+                if (delta != glm::vec3(0)) {
+                    joints[Chest] += delta;
+                    joints[Pelvis] += delta;
+                    touching[Chest] = touching[Pelvis] = true;
+                }
+            }
+            glm::vec3 rack = antlerContact(joints[Poll], joints[Muzzle], width, nearby, count);
+            if (rack != glm::vec3(0)) {
+                joints[Poll] += rack * .85f;
+                joints[Muzzle] += rack * .42f;
+                touching[Poll] = touching[Muzzle] = true;
             }
         }
         for (int i = 0; i < JointCount; ++i) {

@@ -26,11 +26,77 @@ The game always starts in the offline test lobby: a 2×2 km training landscape
 with a shooting range, flat fields, pond and mixed woodland. All new practice features
 are available here without launch flags.
 
-The debug deer starts about 9 m ahead and left of the default spawn. Walk away
+The textured practice deer starts about 9 m ahead and left of the default spawn. Walk away
 to lure it. It follows from beyond 8 m, stops around 6 m, and backs away if you
 get too close. Press H for its bullet hitboxes. One hit drops it into a ragdoll,
-and it respawns at the test spot after 12 seconds. Use `FPS_NODEER=1` for a
-rendering comparison without the deer.
+and it respawns at the test spot after 12 seconds. Use `FPS_DEER_SKELETON=1` to
+show the debug skeleton or `FPS_NODEER=1` to remove the deer for a benchmark.
+The model and textures can be re-exported from the licensed animated FBX with
+`python3 tools/deer/export_deer.py "_RESOURCES/Deer/Deer Animated.fbx" models/textures/deer`.
+
+A skinned wolf roams about 10 m right of the spawn: walk, trot, rotary gallop, sniff,
+stalk, watch, sit or lie down to rest (and after feeding, still watching the player), and flee
+inside 3.5 m with tail tucked and ears back. Approached while feeding (or sometimes when
+watching), it faces the player in an angry stance and strikes if they come within 3 m, then flees.
+Its lunge at the deer is a leap that homes on the deer and bites the nearest part. Idle, it
+glances aside or scents the air; on a kill it eats with the meal's measured head and paw moves;
+some sitting rests rise onto the haunches. Standing still it takes the clips' resting stance. Starts dip the nose, braking sits back on the haunches,
+turns lean and bend the spine as in the wolf's curve clips, with the paws and head following
+the curve. Stalking is the clip's slow sneak: crouched at the front, one high step at a time. From a
+standstill into a chase or flight it bursts off as in the start clips; at speed with its
+target behind it turns about on its haunches (mirrored for left turns). All motion is procedural (`src/quadruped_gait.*`).
+H shows planted (green) and swinging (red) feet and the gait marker (white walk, yellow
+trot, red gallop). `FPS_WOLF_LOG=1` prints mode and gait changes; `FPS_NOWOLF=1` removes it.
+The mesh is skinned from 26 bones driven only by the physics joints: a three-part flexing
+spine, sliding shoulder blades, two-part neck, plus jaw and ears that follow its behaviour.
+`FPS_WOLF_BOXES=1` draws the old box body. To re-export the mesh:
+`python3 tools/wolf/export_wolf.py _RESOURCES/Animals/Wolf/Meshes/Wolf.fbx _RESOURCES/Animals/Wolf/Textures models/textures/wolf`.
+`FPS_WOLF_SPEED=<m/s>` runs it in a 5 m circle at a fixed speed for gait review
+(walk below 1.7, trot to 4.8, gallop above).
+**Wolf lab** (`FPS_WOLF_LAB=1 ./build/game`, or `=<number>` to start on a movement): one
+wolf on a treadmill on a flat stage above the lobby, no behaviour. Z/X movement (stand,
+walk, trot, gallop, speed ramp, circle, stop-and-go, sniff, stalk, alert, shove, fall,
+sit, lie down (both watch a moving target), front and hind limp, look around, afraid,
+angry stance, standing attacks low and high, running attacks ahead, left and right, idle glance,
+idle scent, eating, sit up, hit from left/right, dying left/right, hit and dying while sitting or lying, burst starts to a run and sprint, turn about at a run),
+Up/Down speed (Shift x10), Space pause, `.` single step, brackets slow motion down to 0.1x,
+mouse orbit, 7/8/9/0 side/front/top/three-quarter, `-`/`=` zoom, N mesh, U physics body,
+I planned pose, O feet. The HUD shows gait, stride, footfall and joint angles against the
+reference dog data. `wolf-tuning.txt` (written on first run) holds every wolf number and
+reloads when saved (or R). Y saves `wolf-lab/lab-NNN.ppm` plus a `.txt` with the full state.
+`FPS_WOLF_VIEW=<yaw>,<pitch>` sets the starting camera. Tab opens a menu of all movements (including transitions and turns) and clips to pick
+with the mouse.
+G plays the wolf's reference clips as a second wolf just ahead of ours (Shift+G back;
+`FPS_WOLF_CLIP=<n>` starts with one); B matches our speed and locks the clip to our stride
+so both front-left paws land together; the HUD shows the clip's angles next to ours. Clips
+are baked by `python3 tools/wolf/export_clips.py _RESOURCES/Animals/Wolf models/textures/wolf`.
+Gait timing, duty, paw lift, stride and joint ranges are calibrated against the rigged
+wolf's locomotion clips, measured (never played) with
+`python3 tools/wolf/clip_reference.py _RESOURCES/Animals/Wolf/Animations`. Sit and lie poses, and each joint's
+timing and path in the sit, stand-up, lie-down and get-up clips:
+`python3 tools/wolf/rest_poses.py models/textures/wolf/clips.bin > src/wolf_rest.cpp`.
+Angry stance, attacks, idles, eating, hits and deaths: `python3 tools/wolf/action_profiles.py models/textures/wolf/clips.bin > src/wolf_actions.cpp`.
+`./build/wolf_coverage [clips.bin] [name filter] [joints]` runs our wolf through every clip's
+behaviour and prints how far its body is from the clip (good under 5 cm, fair under 9 cm).
+
+Its body is an active ragdoll (`src/quadruped_ragdoll.*`, `src/quadruped_contact.cpp`):
+force-limited motors track the gait pose, legs have hinge limits, and animals bump into
+each other. A bite is a physical tug: the deer drags the braced wolf.
+Leg or tail hits stagger it and make that leg limp (short stance, body lifts off it, paw held
+up when standing; heals in about two minutes); it takes quick recovery steps under its capture point and only
+falls if a step cannot save it, then gets up and flees.
+Hits flinch it toward the struck side (measured). Head, neck or torso hits, or a third wound,
+kill it: a head shot drops it, a body shot plays the measured collapse (from standing, sitting or
+lying) and it lies as it fell; it
+respawns after 12 s. With H, the bar
+above the neck shows motor strength (green standing, red fallen, yellow rising).
+
+A second deer (`src/practice_prey.*`) grazes 30-50 m from the spawn on the same gait engine
+and active body, drawn with the skinned deer mesh. It flees the nearer of wolf and player.
+About 15 s in, the wolf hunts it: stalk, chase, lunge, bite the nearest reachable part
+(throat, trunk or leg), hold on while the deer drags it, feed after the kill. The deer
+respawns after 25 s. With H, the deer's bar shows health (red while bitten).
+`FPS_NOPREY=1` removes it.
 
 Preview: `FPS_REF=countryside FPS_ATMO=clear ./build/game` (`cloudy` for evening).
 Hilltop start: `FPS_REF=overlook ./build/game`.
