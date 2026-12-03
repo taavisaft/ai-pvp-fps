@@ -58,7 +58,7 @@ void QuadrupedGait::solveLeg(int leg, glm::vec3 forward, float swing, float load
     const float upperLo = hind ? 30.f : 199.f, upperHi = hind ? 146.f : 312.f;
     const float lowerLo = hind ? 214.f : glm::mix(140.f, 84.f, weight[2]), lowerHi = hind ? 334.f : 225.f;
     auto excess = [](float a, float lo, float hi) { return a < lo ? lo - a : a > hi ? a - hi : 0.f; };
-    for (int pass = 0; pass < 4; ++pass) {
+    for (int pass = 0; pass < 6; ++pass) {
         glm::vec3 ankle = paw + meta * len[2];
         glm::vec3 delta = ankle - j[0];
         float distance = glm::length(delta);
@@ -101,5 +101,6 @@ void QuadrupedGait::solveLeg(int leg, glm::vec3 forward, float swing, float load
         if (over == 0.f) break;
         const float t = glm::radians(over);
         meta = glm::normalize(meta * cosf(t) + glm::cross(sideV, meta) * sinf(t) + sideV * glm::dot(sideV, meta) * (1.f - cosf(t)));
+        if (pass == 5) j[3] = j[2] - meta * len[2];
     }
 }

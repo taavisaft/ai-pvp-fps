@@ -6,7 +6,7 @@
 void WolfLab::stepAction(float dt, GaitInput& in) {
     if (move == Pounce) {
         action = -1;
-        if (jumpTime < 0.f && body.state == QuadrupedBody::Standing && moveTime > .8f && fmodf(moveTime, 4.f) < dt)
+        if (jumpTime < 0.f && body.state == QuadrupedBody::Standing && moveTime >= .8f && fmodf(moveTime - .8f, 3.5f) < dt)
             jumpTime = 0.f;
         if (jumpTime >= 0.f) {
             jumpTime += dt / .78f;

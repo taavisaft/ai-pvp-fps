@@ -282,6 +282,31 @@ int main() {
         }
         std::printf("direct stand->lie mid: chest %.2f m, pelvis %.2f m\n", midChest, midPelvis);
         CHECK(midChest < midPelvis);    // sphinx fold: forequarters drop first
+
+        // Clip-free 3D bite-strike reaches both low and high targets with exact bones.
+        for (float aimY : {.35f, 1.05f}) {
+            QuadrupedGait sg;
+            sg.reset(s, glm::vec3(0), 0, flat);
+            float bestDist = 999, sBoneErr = 0;
+            const glm::vec3 aim(1.1f, aimY, 0.f);
+            for (int f = 1; f <= 45; ++f) {
+                GaitInput in;
+                in.strike = f / 45.f;
+                in.hasAim = true;
+                in.aim = aim;
+                sg.update(dt, in);
+                CHECK(finite(sg));
+                bestDist = fminf(bestDist, glm::length(sg.joints[QuadrupedGait::Muzzle] - aim));
+                for (int l = 0; l < 4; ++l) {
+                    const float* len = l < 2 ? s.frontLeg : s.hindLeg;
+                    const glm::vec3* p = sg.joints.data() + QuadrupedGait::FrontLeft + 4 * l;
+                    for (int k = 0; k < 3; ++k) sBoneErr = fmaxf(sBoneErr, fabsf(glm::length(p[k + 1] - p[k]) - len[k]));
+                }
+            }
+            std::printf("dynamic strike (y=%.2f): closest muzzle %.2f m, bone err %.5f m\n", aimY, bestDist, sBoneErr);
+            CHECK(bestDist < .25f);
+            CHECK(sBoneErr < 2e-3f);
+        }
     }
     PracticeWolfTest::verify();
     if (failures) std::fprintf(stderr, "%d failures\n", failures);

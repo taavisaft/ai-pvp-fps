@@ -58,12 +58,13 @@ void QuadrupedGait::applyRest(float dt, const GaitInput& in, glm::vec3 forward, 
         if (in.restHit == 0) rest = travel(down ? HitLie : HitSit, j, in.restHitTime, rest, rest);
         else if (in.restHit == 1) rest = travel(down ? DieLie : DieSit, j, in.restHitTime, rest, world(species->rest[down ? 4 : 3][j]));
         if (directLie) {
+            burst = fmaxf(burst, .35f);
             const bool front = j == Chest || j == NeckBase || j == NeckMid || j == Head || j == Muzzle
                             || j == SpineB || j == ScapulaLeft || j == ScapulaRight
                             || (j >= FrontLeft && j < HindLeft);
             const float u = glm::clamp(.5f * (in.sit + in.lie), 0.f, 1.f);
             // Forequarters lead both ways: chest folds down first, and pushes up first on rising.
-            const float phase = lying ? (front ? smooth(0.f, .68f, u) : smooth(.28f, 1.f, u))
+            const float phase = lying ? (front ? smooth(0.f, .74f, u) : smooth(.22f, .96f, u))
                                       : (front ? smooth(.32f, 1.f, u) : smooth(0.f, .72f, u));
             rest = glm::mix(joints[j], lain + glm::vec3(0, trunk ? breath : 0.f, 0), phase);
         } else if (in.sit < 1.f)

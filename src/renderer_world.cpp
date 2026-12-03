@@ -87,6 +87,7 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, materials.trainingGroundTex ? materials.trainingGroundTex
                                                               : materials.mats[MAT_GROUND].tex);
+    if (!veg.landscapeTex) veg.bakeLandscape(sunDir);
     glActiveTexture(GL_TEXTURE8);
     glBindTexture(GL_TEXTURE_2D, veg.landscapeTex);
     glActiveTexture(GL_TEXTURE0);

@@ -117,6 +117,7 @@ struct GaitInput {
     glm::vec3 aim{0};
     float jump = 0;          // 0 = none, 0..1 = procedural jump/pounce (gather -> launch -> flight -> land)
     float jumpHeight = 0;    // peak arc height above ground, metres
+    float strike = 0;        // 0 = none, 0..1 = procedural 3D bite-strike toward `aim`
 };
 
 using GroundFn = float (*)(float x, float z);
@@ -170,6 +171,7 @@ private:
     void actionFeet(const GaitInput& in, glm::vec3 forward, glm::vec3 right);
     void actionHead(const GaitInput& in, glm::vec3 forward, glm::vec3 right);
     void applyJump(float dt, const GaitInput& in, glm::vec3 forward, glm::vec3 right);
+    void applyStrike(const GaitInput& in, glm::vec3 forward, glm::vec3 right);
 
     GroundFn ground = nullptr;
     BlockedFn blocked = nullptr;

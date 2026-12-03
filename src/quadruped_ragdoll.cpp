@@ -162,10 +162,12 @@ void QuadrupedBody::step(float dt, const QuadrupedGait& pose, glm::vec3 planned)
     const glm::vec3 poseCore = (pose.joints[J::Pelvis] + pose.joints[J::Chest] - lastPose[J::Pelvis] - lastPose[J::Chest]) * .5f;
     const bool jump = glm::dot(poseCore, poseCore) > .25f;    // gait reset: no target velocity
     glm::vec3 planAccel(0);
+    float turnBoost = 0.f;
     if (dt > 0 && hasPlanned && !jump) {
         planAccel = (planned - lastPlanned) / dt;
         const float mag = glm::length(planAccel);
-        if (mag > 8.f) planAccel *= 8.f / mag;
+        turnBoost = fminf(1.5f, mag / 18.f);    // extra motor headroom for planned high-G turns
+        if (mag > 20.f) planAccel *= 20.f / mag;
     }
     lastPlanned = planned;
     hasPlanned = dt > 0 && !jump;
@@ -202,7 +204,7 @@ void QuadrupedBody::step(float dt, const QuadrupedGait& pose, glm::vec3 planned)
                 const bool paw = i >= J::FrontLeft && i < J::Tail && (i - J::FrontLeft) % 4 == 3;
                 if (paw && p[i].y <= ground(p[i].x, p[i].z) + radius[i] + .005f) shape.x = shape.z = 0;
                 glm::vec3 motor = drive + shape;
-                const float most = force[i] * strength * (1.f + 2.5f * pose.burst), size2 = glm::dot(motor, motor);
+                const float most = force[i] * strength * (1.f + 2.5f * pose.burst + turnBoost), size2 = glm::dot(motor, motor);
                 if (size2 > most * most) motor *= most / sqrtf(size2);
                 a += motor;
             }

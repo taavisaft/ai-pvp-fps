@@ -218,3 +218,61 @@ void QuadrupedGait::applyJump(float, const GaitInput& in, glm::vec3 forward, glm
     }
     for (int k = 0; k < 4; ++k) joints[Tail + k] += pelvisOff + up * (.03f * k * flight * w);
 }
+
+// Clip-free procedural 3D bite-strike: coils back onto haunches, snaps chest and
+// muzzle toward any 3D `aim` height/angle (rearing forepaws for high targets), then recoils.
+void QuadrupedGait::applyStrike(const GaitInput& in, glm::vec3 forward, glm::vec3 right) {
+    if (in.strike <= 0.f) return;
+    constexpr float Pi = 3.14159265f;
+    const QuadrupedSpecies& s = *species;
+    const glm::vec3 up(0, 1, 0);
+    const float t = glm::clamp(in.strike, 0.f, 1.f);
+    const float w = smooth(0.f, .08f, t) * (1.f - smooth(.90f, 1.f, t));
+    if (w <= 0.f) return;
+    const float coil = sinf(glm::clamp(t / .26f, 0.f, 1.f) * Pi);
+    const float snap = sinf(glm::clamp((t - .18f) / .48f, 0.f, 1.f) * Pi);
+    burst = fmaxf(burst, snap);
+    const float g = ground(in.root.x, in.root.z);
+    const glm::vec3 target = in.hasAim ? in.aim : glm::vec3(in.root.x, g + .75f, in.root.z) + forward * 1.1f;
+    const float high = glm::clamp((target.y - (g + .55f)) / .45f, 0.f, 1.f);
+
+    const glm::vec3 chestOff = forward * (w * (.24f * snap - .07f * coil))
+                             + up * (w * ((.08f + .26f * high) * snap - .08f * coil));
+    const glm::vec3 pelvisOff = forward * (w * (.10f * snap - .03f * coil))
+                              + up * (w * (-.06f * coil - .05f * high * snap));
+    for (int j : {int(Chest), int(ScapulaLeft), int(ScapulaRight), int(FrontLeft), int(FrontRight), int(NeckBase)})
+        joints[j] += chestOff;
+    for (int j : {int(Pelvis), int(HindLeft), int(HindRight)})
+        joints[j] += pelvisOff;
+    joints[SpineA] += glm::mix(pelvisOff, chestOff, s.spineAt[0]);
+    joints[SpineB] += glm::mix(pelvisOff, chestOff, s.spineAt[1]);
+
+    const float prevShape = legShape;
+    legShape = 0.f;
+    for (int i = 0; i < 4; ++i) {
+        if (i < 2) {
+            const float side = (i % 2 ? 1.f : -1.f) * .16f;
+            glm::vec3 p = glm::vec3(in.root.x, 0, in.root.z) + forward * (s.bodyHalf + .18f * snap - .04f * coil) + right * side;
+            const float lift = high > .2f ? (.18f + .16f * high) * snap : .06f * snap;
+            p.y = ground(p.x, p.z) + PawPad + lift;
+            feet[i].pos = feet[i].goal = glm::mix(feet[i].pos, p, w);
+            feet[i].planted = lift < .04f;
+        } else feet[i].planted = true;
+        solveLeg(i, forward, i < 2 ? snap * high : 0.f, feet[i].planted ? .8f : 0.f);
+    }
+    legShape = prevShape;
+
+    const glm::vec3 base = joints[NeckBase];
+    glm::vec3 d = target - base;
+    const float len = glm::length(d);
+    if (len > 1e-4f) {
+        d /= len;
+        const glm::vec3 headWant = base + glm::normalize(d + up * (.15f * (1.f - snap))) * s.neck;
+        const glm::vec3 muzzleWant = headWant + d * (s.head + s.muzzle);
+        const float aimW = w * (.35f + .65f * snap);
+        joints[Head] = glm::mix(joints[Head] + chestOff, headWant, aimW);
+        joints[Muzzle] = glm::mix(joints[Muzzle] + chestOff, muzzleWant, aimW);
+        joints[NeckMid] = (base + joints[Head]) * .5f + up * .012f;
+    }
+    for (int k = 0; k < 4; ++k) joints[Tail + k] += pelvisOff;
+}

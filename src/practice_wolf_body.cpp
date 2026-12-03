@@ -101,7 +101,7 @@ PracticeBulletTarget PracticeWolf::bulletTarget() {
 void PracticeWolf::express(float dt) {
     clock = fmodf(clock + dt, 600.f);
     const bool down = body.state != QuadrupedBody::Standing;
-    float jawGoal = mode == Lunge || jumping ? 1.f : mode == Hold ? .3f
+    float jawGoal = mode == Lunge || jumping || striking ? 1.f : mode == Hold ? .3f
                   : mode == Feed ? .35f + .25f * sinf(clock * 9.f) : speed > 4.f ? .3f : 0.f;
     if (action >= 0 && action < ActionProfile::Glance) jawGoal = .9f;    // strikes and leaps: jaws wide
     else if (mode == Threat) jawGoal = .15f;    // snarl

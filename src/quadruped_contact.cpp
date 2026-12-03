@@ -27,35 +27,45 @@ float boneRadius(int bone) {
 }
 }
 
-// Leg hinges in the torso frame: stifle and hock, elbow and carpus each bend
-// only their own way; the offset of the middle joint from the line through its
-// neighbours, along body-forward, stays within [min, max].
+// Leg hinges in the sagittal plane (around the shoulder/hip right axis): elbow,
+// wrist, stifle and hock stay inside anatomical signed-angle bounds (180 = straight).
 void QuadrupedBody::solveHinges() {
-    glm::vec3 forward = p[J::Chest] - p[J::Pelvis];
-    float len = glm::length(forward);
-    if (len < 1e-5f) return;
-    forward /= len;
+    auto rot = [](glm::vec3 v, glm::vec3 axis, float a) {
+        const float c = cosf(a), s = sinf(a);
+        return v * c + glm::cross(axis, v) * s + axis * glm::dot(axis, v) * (1.f - c);
+    };
     for (int leg = 0; leg < 4; ++leg) {
         const int b = J::FrontLeft + 4 * leg;
         const bool hind = leg >= 2;
-        // Just outside what the gait itself uses (measured), scaled by leg length.
-        const float L = legLength[leg];
-        const float limits[2][2] = {{hind ? -.02f * L : -L, hind ? L : .03f * L},       // stifle / elbow
-                                    {hind ? -L : -.22f * L, hind ? .13f * L : L}};      // hock / carpus
+        const int left = hind ? J::HindLeft : J::FrontLeft, right = left + 4;
+        glm::vec3 side = p[right] - p[left];
+        const float sl = glm::length(side);
+        if (sl < 1e-5f) continue;
+        side /= sl;
+        const float lo[2] = {hind ? 30.f : 199.f, hind ? 214.f : 84.f};
+        const float hi[2] = {hind ? 146.f : 312.f, hind ? 334.f : 225.f};
         for (int k = 0; k < 2; ++k) {
             const int ia = b + k, ib = b + k + 1, ic = b + k + 2;
             if (limp[ib]) continue;
-            glm::vec3 ac = p[ic] - p[ia];
-            float t = glm::clamp(glm::dot(p[ib] - p[ia], ac) / fmaxf(glm::dot(ac, ac), 1e-8f), 0.f, 1.f);
-            float s = glm::dot(p[ib] - (p[ia] + ac * t), forward);
-            float goal = glm::clamp(s, limits[k][0], limits[k][1]);
-            if (goal == s) continue;
-            const float wa = inverseMass[ia] * (1 - t), wb = inverseMass[ib], wc = inverseMass[ic] * t;
-            const float w = wb + wa * (1 - t) + wc * t;
-            glm::vec3 fix = forward * ((goal - s) / w);
-            p[ib] += fix * wb;
-            p[ia] -= fix * wa;
-            p[ic] -= fix * wc;
+            const glm::vec3 u = p[ia] - p[ib], v = p[ic] - p[ib];
+            const float lu = glm::length(u), lv = glm::length(v);
+            if (lu < 1e-5f || lv < 1e-5f) continue;
+            const glm::vec3 un = u / lu, vn = v / lv;
+            const float a = glm::degrees(acosf(glm::clamp(glm::dot(un, vn), -1.f, 1.f)));
+            const float cur = glm::dot(glm::cross(un, vn), side) >= 0.f ? a : 360.f - a;
+            if (cur >= lo[k] && cur <= hi[k]) continue;
+            const float dLo = remainderf(lo[k] - cur, 360.f), dHi = remainderf(hi[k] - cur, 360.f);
+            const float delta = glm::radians(fabsf(dLo) < fabsf(dHi) ? dLo : dHi);
+            const float wa = inverseMass[ia], wb = inverseMass[ib], wc = inverseMass[ic];
+            const float wSum = wa + wc;
+            if (wSum < 1e-8f) continue;
+            const glm::vec3 da = rot(u, side, -delta * (wa / wSum)) - u;
+            const glm::vec3 dc = rot(v, side, delta * (wc / wSum)) - v;
+            const float ma = 1.f / wa, mb = 1.f / wb, mc = 1.f / wc;
+            const glm::vec3 shift = -(da * ma + dc * mc) / (ma + mb + mc);
+            p[ia] += da + shift;
+            p[ib] += shift;
+            p[ic] += dc + shift;
         }
     }
 }

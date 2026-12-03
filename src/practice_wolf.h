@@ -59,9 +59,9 @@ private:
     int tactic = 0;
     float huntPace = .9f, tacticTime = 0, waypointTime = 0, flankSide = 1, leadScale = 1, pounceAt = 3, burstAt = 8, lost = 0, frozen = 0;
     glm::vec3 waypoint{0}, lastCentre{0};    // lastCentre: the body's centre a tick ago, for its real speed
-    bool jumping = false;
-    float jumpTime = 0, jumpDuration = .65f, jumpHeight = .55f;
-    glm::vec3 jumpStart{0}, jumpEnd{0};
+    bool jumping = false, striking = false;
+    float jumpTime = 0, jumpDuration = .65f, jumpHeight = .55f, strikeTime = 0;
+    glm::vec3 jumpStart{0}, jumpEnd{0}, strikeAim{0};
     glm::vec3 actionStart{0}, actionVelocity{0}, detour{0};
     float detourTime = 0;                    // this rest lies down after sitting
     float stepTime = 0, strain = 0;    // strain: planned turn + speed-change load, m/s^2

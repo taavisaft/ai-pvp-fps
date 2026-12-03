@@ -51,10 +51,11 @@ void QuadrupedGait::stepBody(float dt, const GaitInput& in, glm::vec3 forward, g
     // Speeding up: chest dips into the push (nose down). Braking: haunches drop and the
     // chest rises (sits back). Shapes from the wolf's start and 180-turn clips.
     const float push = fmaxf(accel, 0.f), brake = fmaxf(-accel, 0.f);
+    const float sprintAir = smooth(15.f, 32.f, fr);    // aerial sprint carries trunk higher
     spring(chestY, chestVel, frontG + s.frontHeight * low - squash * (load[0] + load[1])
-           - .012f * push + .006f * brake + .05f * nod[0] + (.03f + breath) * still, dt, 160.f, .55f);
+           - .012f * push + .006f * brake + .05f * nod[0] + (.03f + breath) * still + .025f * sprintAir, dt, 160.f, .55f);
     spring(pelvisY, pelvisVel, hindG + s.hindHeight * lowHind - squash * (load[2] + load[3])
-           - .004f * push - .007f * brake + .04f * nod[1], dt, 160.f, .55f);
+           - .004f * push - .007f * brake + .04f * nod[1] + .055f * sprintAir, dt, 160.f, .55f);
 
     const float yawRate = glm::radians(in.yawRate);
     const float follow = dt > 0 ? fminf(1.f, dt * 6.f) : 1.f;
@@ -62,7 +63,8 @@ void QuadrupedGait::stepBody(float dt, const GaitInput& in, glm::vec3 forward, g
     // gently into slow turns and straightens at speed, with extra bend while stalking.
     const float bank = yawRate * .077f * smooth(0.f, 1.f, speed);
     lean += (glm::clamp(bank, -.6f, .6f) - lean) * follow;
-    const float bendRate = glm::mix(.16f, .28f, crouchNow) * (1.f - smooth(1.2f, 4.f, speed));
+    const float slowTurn = (1.f - smooth(.35f, 1.2f, speed)) * smooth(0.f, .2f, speed);
+    const float bendRate = (glm::mix(.16f, .30f, crouchNow) + .18f * slowTurn) * (1.f - smooth(1.2f, 4.f, speed));
     const float lookBend = .25f * lookYaw * (1.f - smooth(.5f, 3.f, speed));    // shoulders follow the head
     bend += (glm::clamp(yawRate * bendRate + lookBend, -.45f, .45f) - bend) * follow;
     const float half = s.bodyHalf * (1.f + .12f * gallop * cosf(stride * 2.f * Pi));
@@ -125,10 +127,11 @@ void QuadrupedGait::stepHead(float dt, const GaitInput& in, glm::vec3 forward, f
     // Gaze: the head turns at a limited rate and eases in and out. Wider while
     // standing; a target behind stays on the side the head already turned to,
     // so it cannot flip across the back.
-    // With nothing to watch, the head leads into a turn (more strongly when creeping/turning tightly).
+    // With nothing to watch, the head leads into a turn (more strongly at slow moving speeds / stalking).
     const float omega = glm::radians(in.yawRate);
-    const float leadGain = glm::mix(.33f, .75f, crouchNow * (1.f - smooth(.4f, 1.5f, speed)));
-    float wantYaw = glm::clamp(omega * leadGain, -.7f, .7f), wantPitch = lookPitch;
+    const float slowTurn = (1.f - smooth(.35f, 1.3f, speed)) * smooth(0.f, .15f, speed);
+    const float leadGain = .33f + (.55f + .35f * crouchNow) * slowTurn;
+    float wantYaw = glm::clamp(omega * leadGain, -.75f, .75f), wantPitch = lookPitch;
     if (in.hasGaze) {
         glm::vec3 to = in.gaze - joints[NeckBase];
         float flat = glm::length(glm::vec2(to.x, to.z));

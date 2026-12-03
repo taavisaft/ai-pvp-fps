@@ -20,8 +20,10 @@ void PracticeWolf::stateInput(GaitInput& in) const {
     in.actionMirror = actionMirror;
     in.jump = jumping ? jumpTime : 0.f;
     in.jumpHeight = jumpHeight;
-    in.hasAim = (action >= 0 || jumping) && prey && mode == Lunge;    // leaps bite at the nearest part
-    if (in.hasAim) in.aim = prey->nearestPart(body.p[QuadrupedGait::Muzzle]);
+    in.strike = striking ? strikeTime : 0.f;
+    in.hasAim = ((action >= 0 || jumping) && prey && mode == Lunge) || striking;
+    if (striking) in.aim = strikeAim;
+    else if (in.hasAim) in.aim = prey->nearestPart(body.p[QuadrupedGait::Muzzle]);
     in.sit = sit;
     in.lie = lie;
     in.sitUp = upright;
@@ -32,7 +34,7 @@ void PracticeWolf::stateInput(GaitInput& in) const {
 }
 
 void PracticeWolf::startAction(int kind) {
-    jumping = false;
+    jumping = striking = false;
     action = kind;
     actionTime = 0;
     actionStart = root;
@@ -89,9 +91,14 @@ void PracticeWolf::attack(float dt, const Player& player) {
     }
     if (mode == Threat) {
         const float want = glm::degrees(atan2f(player.pos.z - root.z, player.pos.x - root.x));
-        if (action < 0) heading = remainderf(heading + glm::clamp(remainderf(want - heading, 360.f), -200.f * dt, 200.f * dt), 360.f);
-        if (action < 0 && toPlayer < 3.f) startAction(random() < .5f ? A::StrikeLow : A::StrikeHigh);
-        if (action < 0 && (toPlayer > 14.f || timer <= 0)) {
+        if (action < 0 && !striking) heading = remainderf(heading + glm::clamp(remainderf(want - heading, 360.f), -200.f * dt, 200.f * dt), 360.f);
+        if (action < 0 && !striking && toPlayer < 3.f) {
+            striking = true;
+            strikeTime = 0.f;
+            strikeAim = player.pos + glm::vec3(0, player.crouched ? .75f : 1.05f, 0);
+            if (log) printf("[wolf] dynamic strike\n");
+        }
+        if (action < 0 && !striking && (toPlayer > 14.f || timer <= 0)) {
             const bool kill = prey && !prey->alive() && flatDistance(prey->position(), root) < 3.f;
             mode = kill ? Feed : Idle;
             timer = kill ? 10.f : 2.f;
@@ -124,9 +131,21 @@ void PracticeWolf::attack(float dt, const Player& player) {
         startAction(A::StartSneak);    // the measured first creeping step, once per stalk
         crept = true;
     }
-    const bool striking = action == A::StrikeLow || action == A::StrikeHigh;
-    angry = approach(angry, mode == Threat || striking ? 1.f : 0.f, dt * 2.f);    // stance in 0.5 s
+    const bool strikeAct = striking || action == A::StrikeLow || action == A::StrikeHigh;
+    angry = approach(angry, mode == Threat || strikeAct ? 1.f : 0.f, dt * 2.f);    // stance in 0.5 s
     actionVelocity = glm::vec3(0);
+    if (striking) {
+        strikeTime += dt / .72f;
+        strikeAim = player.pos + glm::vec3(0, player.crouched ? .75f : 1.05f, 0);
+        if (strikeTime >= 1.f) {
+            striking = false;
+            mode = Flee;
+            target = onGround(root + glm::normalize(root - player.pos + glm::vec3(.01f, 0, 0)) * 12.f);
+            if (!animalClearPath(root, target, Footprint)) target = root;
+            timer = 6.f;
+        }
+        return;
+    }
     if (jumping) {
         jumpTime += dt / jumpDuration;
         if (jumpTime >= 1.f) {
@@ -168,7 +187,7 @@ void PracticeWolf::attack(float dt, const Player& player) {
         if (action == A::StartRun || action == A::StartSprint || action == A::StartRun2 || action == A::StartSprint2)
             speed = bodySpeed;
         action = -1;
-        if (striking) {    // struck: now get away
+        if (strikeAct) {    // struck: now get away
             mode = Flee;
             target = onGround(root + glm::normalize(root - player.pos + glm::vec3(.01f, 0, 0)) * 12.f);
             if (!animalClearPath(root, target, Footprint)) target = root;
