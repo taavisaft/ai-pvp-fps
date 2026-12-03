@@ -19,31 +19,61 @@ float woodlandCover(vec2 p) {
 // Four materials share one texture binding. Insets and capped mip levels keep
 // neighboring atlas quadrants out of the filter footprint. World-space warping
 // breaks up repeats without extra geometry or texture lookups.
-vec3 floorTile(vec2 p,vec2 quadrant) {
-    vec2 uv=1.0-abs(1.0-mod(p/.9,2.0));
-    vec2 size=vec2(textureSize(forestMap,0));
-    vec2 dx=dFdx(p/.9)*.5, dy=dFdy(p/.9)*.5;
-    float lod=clamp(log2(max(max(length(dx*size),length(dy*size)),1.0)),0.0,6.0);
-    vec2 pad=vec2(1.5*exp2(ceil(lod)))/size;
-    vec2 lo=quadrant*.5+pad, hi=(quadrant+1.0)*.5-pad;
-    return textureLod(forestMap,mix(lo,hi,uv),lod).rgb;
+// Stochastic rotated sampling inside an atlas quadrant — no mirror-grid repeats.
+vec3 floorTile(vec2 p, vec2 quadrant) {
+    vec2 uv = p / 1.8;
+    vec2 size = vec2(textureSize(forestMap, 0));
+    vec2 dx = dFdx(uv) * 0.5, dy = dFdy(uv) * 0.5;
+    float lod = clamp(log2(max(max(length(dx * size), length(dy * size)), 1.0)), 0.0, 5.0);
+    vec2 pad = vec2(1.5 * exp2(ceil(lod))) / size;
+    vec2 lo = quadrant * 0.5 + pad, hi = (quadrant + 1.0) * 0.5 - pad;
+
+    vec2 sk = mat2(1.0, 0.0, -0.57735027, 1.15470054) * uv;
+    vec2 ic = floor(sk), f = fract(sk);
+    vec2 i0 = ic;
+    vec2 i1 = ic + (f.x > f.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    vec2 i2 = ic + vec2(1.0, 1.0);
+    vec3 w = f.x > f.y ? vec3(1.0 - f.x, f.x - f.y, f.y)
+                       : vec3(1.0 - f.y, f.y - f.x, f.x);
+    w = w * w * (3.0 - 2.0 * w);
+    w /= (w.x + w.y + w.z);
+
+    vec2 h0 = hash22(i0 + quadrant * 17.0);
+    vec2 h1 = hash22(i1 + quadrant * 17.0);
+    vec2 h2 = hash22(i2 + quadrant * 17.0);
+    float a0 = h0.x * 6.2831853, a1 = h1.x * 6.2831853, a2 = h2.x * 6.2831853;
+    vec2 u0 = fract(mat2(cos(a0), -sin(a0), sin(a0), cos(a0)) * uv + h0);
+    vec2 u1 = fract(mat2(cos(a1), -sin(a1), sin(a1), cos(a1)) * uv + h1);
+    vec2 u2 = fract(mat2(cos(a2), -sin(a2), sin(a2), cos(a2)) * uv + h2);
+    return textureLod(forestMap, mix(lo, hi, u0), lod).rgb * w.x
+         + textureLod(forestMap, mix(lo, hi, u1), lod).rgb * w.y
+         + textureLod(forestMap, mix(lo, hi, u2), lod).rgb * w.z;
 }
-vec3 woodlandFloor(vec3 p) {
+vec3 woodlandFloor(vec3 p, float coniferMix, float rootRing) {
     float broad=terrVNoise(p.xz*.035+vec2(13,41));
     float damp=terrVNoise(p.xz*.13+vec2(-8,17));
-    float broken=terrVNoise(p.xz*.65+vec2(31,-4));
-    vec2 warp=vec2(broad,damp)*.45;
+    float broken=terrVNoise(p.xz*.42+vec2(31,-4));
+    vec2 warp=vec2(broad-.5,damp-.5)*1.4;
     vec2 rotated=vec2(p.x*.8-p.z*.6,p.x*.6+p.z*.8)+warp;
     // loadTexture flips the image: its top row occupies upper GL quadrants.
     vec3 moss=floorTile(p.xz+warp,vec2(0,1));
     vec3 needles=floorTile(rotated,vec2(1,1));
     vec3 leaves=floorTile(p.xz*vec2(-1,1)+warp,vec2(0,0));
     vec3 soil=floorTile(rotated*1.17,vec2(1,0));
-    // Irregular metre-scale carpets, dry litter islands and sparse exposed soil.
-    float mossWeight=smoothstep(.32,.64,.65*damp+.25*broad+.10*broken);
-    float leafWeight=smoothstep(.58,.76,terrVNoise(p.xz*.075+vec2(53,9)))*.7;
-    float bare=smoothstep(.62,.80,.7*broken+.3*(1.0-damp))*.72;
-    vec3 litter=mix(needles,leaves,leafWeight);
-    vec3 floor=mix(litter,moss,mossWeight);
-    return mix(floor,soil,bare)*(.88+.18*broad);
+    // Conifers drop dense reddish-brown needle beds; broadleaves drop leaf litter + moss.
+    float mossBias=mix(.22,.52,coniferMix);
+    float mossWeight=smoothstep(mossBias,mossBias+.34,.60*damp+.28*broad+.12*broken);
+    float leafNoise=smoothstep(.38,.72,terrVNoise(p.xz*.075+vec2(53,9)));
+    float leafWeight=mix(mix(.45,.92,leafNoise), leafNoise*.25, coniferMix);
+    float bare=smoothstep(.60,.80,.7*broken+.3*(1.0-damp))*.65;
+    vec3 coniferTone=needles*vec3(1.06,.94,.84);
+    vec3 litter=mix(coniferTone,leaves*vec3(1.04,.99,.88),leafWeight);
+    vec3 floorCol=mix(litter,moss,mossWeight*(1.0-.55*rootRing));
+    // Tight dark humus / exposed root earth right around each tree base.
+    float humus=clamp(bare + rootRing*(.62+.28*broken), 0.0, 1.0);
+    vec3 rootEarth=soil*vec3(.72,.66,.58);
+    floorCol=mix(floorCol,rootEarth,humus);
+    floorCol*=1.0-.24*rootRing;
+    return floorCol*(.88+.18*broad);
 }
+vec3 woodlandFloor(vec3 p) { return woodlandFloor(p, 0.5, 0.0); }

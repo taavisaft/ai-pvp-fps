@@ -1,6 +1,7 @@
 #include "physics.h"
 #include "map.h"
 #include "tree_collision.h"
+#include "prop_scatter.h"
 #include <cmath>
 
 // Sweep a segment against one oriented hit region: map both endpoints into the box's
@@ -114,6 +115,9 @@ void updateBullets(GameState& gs, float dt, RewindLookup lookup, const void* ctx
         glm::vec3 trunkNormal;
         if (sweepTreeTrunks(p0, p1, t, trunkNormal) && t < bestT) {
             bestT = t; hitBox = -3; treeNormal=trunkNormal;
+        }
+        if (sweepProps(p0, p1, t, trunkNormal) && t < bestT) {
+            bestT = t; hitBox = -3; treeNormal = trunkNormal;
         }
 
         for (int pid = 0; pid < MAX_PLAYERS; pid++) {

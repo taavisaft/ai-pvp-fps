@@ -1,8 +1,7 @@
 #include "vegetation.h"
 #include "texture.h"
 #include "map.h"
-#include "training_landscape.h"
-#include "nature_preview.h"
+#include "prop_scatter.h"
 #include <cstdio>
 #include <cmath>
 
@@ -69,34 +68,11 @@ void Vegetation::buildTrunks() {
     trunks.clear();
     trunkGrid.clear();
     if (!trunkTex || gMapId != MAP_LOBBY) return;
+    if (gProps.empty()) buildPropColliders();
 
-    // Showcase row east of the (0,136) spawn beside the nature catalogue.
-    for (int i = 0; i < TRUNK_TYPES; ++i) {
-        float x = 12.0f + i * 3.5f, z = 136.0f;
-        trunks.push_back({{x, terrainHeight(x, z), z}, 1.0f, i * 1.1f, 1.0f, (uint8_t)i, 0.0f});
-    }
-
-    // Deterministic forest-floor scatter across the lobby woodland.
-    const float step = 22.0f;
-    const int n = (int)(2.0f * LOBBY_HALF / step);
-    for (int iz = 0; iz < n; ++iz)
-        for (int ix = 0; ix < n; ++ix) {
-            if (mapRand(ix, iz, 71) > 0.28f) continue;
-            float x = -LOBBY_HALF + (ix + 0.5f) * step + (mapRand(ix, iz, 72) - 0.5f) * 16.0f;
-            float z = -LOBBY_HALF + (iz + 0.5f) * step + (mapRand(ix, iz, 73) - 0.5f) * 16.0f;
-            if (naturePreviewArea(x, z) || (fabsf(x) < 42.0f && fabsf(z) < 42.0f)) continue;
-            if (trainingForest(x, z) < 0.35f) continue;
-            float h = terrainHeight(x, z);
-            if (h < TRAINING_POND_Y + 0.6f) continue;
-            float gx = (terrainHeight(x + 1.5f, z) - terrainHeight(x - 1.5f, z)) / 3.0f;
-            float gz = (terrainHeight(x, z + 1.5f) - terrainHeight(x, z - 1.5f)) / 3.0f;
-            if (gx * gx + gz * gz > 0.25f) continue;
-            uint8_t type = (uint8_t)(int(mapRand(ix, iz, 74) * 3.99f));
-            float scale = 0.75f + mapRand(ix, iz, 75) * 0.50f;
-            float yaw = mapRand(ix, iz, 76) * 6.2831853f;
-            float tint = 0.85f + mapRand(ix, iz, 77) * 0.25f;
-            trunks.push_back({{x, h, z}, scale, yaw, tint, type, 0.0f});
-        }
+    for (const PropInstance& p : gProps)
+        if (p.kind == PROP_TRUNK)
+            trunks.push_back({{p.x, p.y, p.z}, p.scale, p.yaw, p.tint, p.type, 0.0f});
 
     float minY = 0.0f, maxY = 4.0f;
     size_t counts[TRUNK_TYPES]{};
@@ -112,7 +88,7 @@ void Vegetation::buildTrunks() {
     trunkGrid.init(LOBBY_HALF, 32, minY, maxY);
     for (int i = 0; i < (int)trunks.size(); ++i)
         trunkGrid.insert(trunks[i].pos.x, trunks[i].pos.z, i);
-    printf("[veg] scattered %d lobby stumps/trunks\n", (int)trunks.size());
+    printf("[veg] scattered %d lobby stumps/trunks (shared collision)\n", (int)trunks.size());
 }
 
 void Vegetation::drawTrunks(const Frustum& fr, const glm::vec3& eye, bool shadow) {

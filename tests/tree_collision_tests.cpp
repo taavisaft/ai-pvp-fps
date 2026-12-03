@@ -195,8 +195,42 @@ static void benchmark() {
                 us/(rounds*MAX_BULLETS), us/rounds/1000);
 }
 
+#include "prop_scatter.h"
+
+static void propsAndFence() {
+    setMap(MAP_LOBBY);
+    // 1) Player cannot walk through showcase stump (12,136) or boulder (16,131).
+    auto walkInto = [](float cx, float cz, float minClear) {
+        Player p{};
+        p.pos = {cx - 2.0f, terrainHeight(cx - 2.0f, cz), cz};
+        InputState in{};
+        in.w = true; in.yaw = 0.0f;  // +X
+        for (int k = 0; k < 60; ++k) movePlayer(p, in, 1.0f / 60.0f);
+        float d = hypotf(p.pos.x - cx, p.pos.z - cz);
+        CHECK(d >= minClear - 0.02f);
+    };
+    walkInto(12.0f, 136.0f, 0.52f + 0.4f);
+    walkInto(16.0f, 131.0f, 0.88f * 1.15f + 0.4f);
+
+    // 2) Bullets hit showcase stump and boulder.
+    float t; glm::vec3 n;
+    float sy = terrainHeight(12.0f, 136.0f) + 0.5f;
+    CHECK(sweepProps({10.0f, sy, 136.0f}, {14.0f, sy, 136.0f}, t, n));
+    float ry = terrainHeight(16.0f, 131.0f) + 0.4f;
+    CHECK(sweepProps({13.0f, ry, 131.0f}, {19.0f, ry, 131.0f}, t, n));
+
+    // 3) Sliding diagonally along the south fence (z=92) never snags on seams/posts.
+    Player p{};
+    p.pos = {20.0f, terrainHeight(20.0f, 91.3f), 91.3f};
+    InputState in{};
+    in.w = true; in.yaw = 20.0f;  // +X pushed into +Z fence wall
+    for (int k = 0; k < 180; ++k) movePlayer(p, in, 1.0f / 60.0f);
+    CHECK(p.pos.x > 30.0f);
+    CHECK(p.pos.z <= 92.0f - 0.11f - 0.4f + 0.02f);
+}
+
 int main(int argc, char** argv) {
-    protectedTarget(); geometry(); nearestAndRewind(); naturePreview();
+    protectedTarget(); geometry(); nearestAndRewind(); naturePreview(); propsAndFence();
     if (argc > 1 && std::strcmp(argv[1], "--bench") == 0) benchmark();
     return failures ? 1 : 0;
 }

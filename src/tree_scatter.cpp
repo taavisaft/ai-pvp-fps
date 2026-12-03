@@ -1,4 +1,5 @@
 #include "tree_collision.h"
+#include "prop_scatter.h"
 #include "map.h"       // gMapId, mapRand, PALDISKI_HALF, LOBBY_HALF, MAP_LOBBY
 #include "nature_preview.h"
 #include "terrain.h"   // terrainHeight, pineForestBiome
@@ -146,4 +147,5 @@ void buildTreeColliders() {
     gTreeColGrid.init(half, cells, 0.0f, 1.0f);
     for (int i = 0; i < (int)gTreeCols.size(); i++)
         gTreeColGrid.insert(gTreeCols[i].x, gTreeCols[i].z, i);
+    buildPropColliders();
 }

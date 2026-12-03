@@ -21,7 +21,7 @@ static void drawStream(GLuint vao, GLuint stream, GLsizei idxCount,
 }
 
 void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& eye) {
-    if (!placed) { buildTrees(); buildBushes(); buildTrunks(); }
+    if (!placed) { buildTrees(); buildBushes(); buildTrunks(); buildRocks(); }
 
     if (landscapeSun != r.sunDir) bakeLandscape(r.sunDir);
     const float zoom=r.reflectionPass ? 1.0f : fmaxf(1.0f,fminf(8.0f,
@@ -114,6 +114,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     drawStream(vaoBush, streamBush, bushIdx, bufBush);
     drawNaturePlants(false);
     drawTrunks(fr, eye, false);
+    drawRocks(fr, eye, false);
 
     if(!r.reflectionPass) drawMeadow(r,fr,eye);
     glBindVertexArray(0);
@@ -150,7 +151,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
 
 void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float time,
                             const glm::mat4& lightSpace) {
-    if (!placed) { buildTrees(); buildBushes(); buildTrunks(); }
+    if (!placed) { buildTrees(); buildBushes(); buildTrunks(); buildRocks(); }
 
     bufBushShadow.clear();
     for(auto& buf:natureShadow) buf.clear();
@@ -190,6 +191,7 @@ void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float 
     drawStream(vaoBushShadow, streamBushShadow, bushIdx, bufBushShadow);
     drawNaturePlants(true);
     drawTrunks(sunFr, focus, true);
+    drawRocks(sunFr, focus, true);
     // Grass receives world shadows in the lit pass, but does not cast them.
 }
 

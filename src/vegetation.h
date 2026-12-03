@@ -140,6 +140,15 @@ struct Vegetation {
     void buildTrunks();
     void drawTrunks(const Frustum& fr, const glm::vec3& eye, bool shadow);
     void destroyTrunks();
+    GLuint rockVbo = 0, rockEbo = 0, rockTex = 0, vaoRock = 0, vaoRockShadow = 0;
+    GLsizei rockIdx = 0;
+    std::vector<Tree> rocks;
+    SpatialGrid rockGrid;
+    std::vector<float> rockLit, rockShadow;
+    bool initRocks(const char* base);
+    void buildRocks();
+    void drawRocks(const Frustum& fr, const glm::vec3& eye, bool shadow);
+    void destroyRocks();
     GLuint  bushTex = 0;                          // berry-bush photo, alpha cutout
     GLuint  shadowTex = 0;                        // shadow map texture reference for impostor bake
 

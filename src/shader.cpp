@@ -21,14 +21,17 @@ static bool readFile(const char* path, char* out, size_t outSize, int depth=0) {
         char* start=at+10;
         char* end=strchr(start,'"');
         if(!end) return false;
-        char includedPath[1024], included[8192];
+        char includedPath[1024], included[16384];
         const char* slash=strrchr(path,'/');
         int dir=slash ? (int)(slash-path+1) : 0;
         if(snprintf(includedPath,sizeof(includedPath),"%.*s%.*s",dir,path,
                     (int)(end-start),start)>=(int)sizeof(includedPath)) return false;
         if(!readFile(includedPath,included,sizeof(included),depth+1)) return false;
         size_t prefix=(size_t)(at-out), tail=strlen(end+1), count=strlen(included);
-        if(prefix+count+tail+1>outSize) return false;
+        if(prefix+count+tail+1>outSize) {
+            fprintf(stderr, "shader: %s + includes exceed %zu-byte buffer\n", path, outSize);
+            return false;
+        }
         memmove(at+count,end+1,tail+1);
         memcpy(at,included,count);
     }
@@ -54,7 +57,7 @@ static GLuint compileStage(GLenum type, const char* src, const char* label) {
 bool Shader::load(const char* vertPath, const char* fragPath) {
     // Static so the 32 KB sources never live on the stack; load() is startup-only
     // and single-threaded, so reusing one buffer pair across calls is safe.
-    static char vsrc[32768], fsrc[32768];
+    static char vsrc[65536], fsrc[65536];
     if (!readFile(vertPath, vsrc, sizeof(vsrc))) return false;
     if (!readFile(fragPath, fsrc, sizeof(fsrc))) return false;
 

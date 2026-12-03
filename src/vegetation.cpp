@@ -131,6 +131,7 @@ bool Vegetation::init(const char* base, GLuint shadow) {
 
     if(!initTrainingTrees(base)) return false;
     initTrunks(base);
+    initRocks(base);
     occlusion.init(base);
     return true;
 }
@@ -252,6 +253,8 @@ void Vegetation::invalidate() {
     bushGrid.clear();
     trunks.clear();
     trunkGrid.clear();
+    rocks.clear();
+    rockGrid.clear();
 }
 
 void Vegetation::destroy() {
@@ -260,6 +263,7 @@ void Vegetation::destroy() {
     destroyLandscape();
     destroyTrainingTrees();
     destroyTrunks();
+    destroyRocks();
     GLuint vaos[] = {vaoImp, vaoBush, vaoBushShadow};
     for (GLuint v : vaos) if (v) glDeleteVertexArrays(1, &v);
     GLuint bufs[] = {quadVbo,

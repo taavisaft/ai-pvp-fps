@@ -1,6 +1,7 @@
 #include "physics.h"
 #include "map.h"
 #include "tree_scatter.h"
+#include "prop_scatter.h"
 #include "playerpose.h"
 #include <cmath>
 #include <cstdlib>
@@ -111,18 +112,37 @@ void weaponShot(float yaw, float pitch, const glm::vec3& eye, bool ads,
 
 static constexpr float FOOT_R = 0.4f;  // player XZ footprint half-extent
 
+// Five continuous movement walls for the lobby nature fence (no internal seams
+// between 0.75 m rail slices or protruding post caps that snag the player).
+static constexpr float FENCE_WALLS[5][4] = {
+    {37.0f,  92.0f, 33.11f,  0.11f},  // south
+    {70.0f, 120.0f,  0.11f, 28.11f},  // east
+    {37.0f, 148.0f, 33.11f,  0.11f},  // north
+    { 4.0f, 112.0f,  0.11f, 20.11f},  // west-south
+    { 4.0f, 144.0f,  0.11f,  4.11f},  // west-north
+};
+
 // Highest surface the player can stand on under their footprint: arena floor (0)
-// or a box top they are coming down onto. `fromY` is the height before this tick's
-// fall — a box counts only if the player was at/above its top, so you land when
-// crossing a top from above but don't snap onto one you're rising past.
+// or a box/prop top they are coming down onto.
 static float supportHeight(const Player& p, float fromY) {
     float floor = terrainHeight(p.pos.x, p.pos.z);
     for (int i = 0; i < gMapBoxCount; i++) {
+        if (i >= gNatureFenceFirst && i < gNatureFenceFirst + gNatureFenceCount) continue;
         const Box& b = gMapBoxes[i];
         if (fabsf(p.pos.x - b.center.x) >= b.half.x + FOOT_R) continue;
         if (fabsf(p.pos.z - b.center.z) >= b.half.z + FOOT_R) continue;
         float top = b.center.y + b.half.y;
         if (top > floor && fromY >= top - 0.05f) floor = top;
+    }
+    if (!gProps.empty()) {
+        gPropColGrid.forEachNear(p.pos.x, p.pos.z, FOOT_R + gPropMaxRadius, [&](int i) {
+            const PropInstance& pr = gProps[i];
+            float dx = p.pos.x - pr.x, dz = p.pos.z - pr.z;
+            float rr = pr.radius + FOOT_R * 0.75f;
+            if (dx * dx + dz * dz >= rr * rr) return;
+            float top = pr.y + pr.height;
+            if (top > floor && fromY >= top - 0.08f) floor = top;
+        });
     }
     return floor;
 }
@@ -131,6 +151,7 @@ static float supportHeight(const Player& p, float fromY) {
 // boxes whose top is at/below the feet — you stand on those instead of bumping.
 static void collideXZ(Player& p) {
     for (int i = 0; i < gMapBoxCount; i++) {
+        if (i >= gNatureFenceFirst && i < gNatureFenceFirst + gNatureFenceCount) continue;
         const Box& b = gMapBoxes[i];
         float top = b.center.y + b.half.y;
         if (p.pos.y >= top - 0.05f) continue;  // on/above the box → no side push
@@ -142,10 +163,39 @@ static void collideXZ(Player& p) {
         if (dx < dz) p.pos.x += (p.pos.x < b.center.x) ? -dx : dx;
         else         p.pos.z += (p.pos.z < b.center.z) ? -dz : dz;
     }
+    if (gNatureFenceCount > 0) {
+        float fenceTop = terrainHeight(p.pos.x, p.pos.z) + 1.46f;
+        if (p.pos.y < fenceTop - 0.05f) {
+            for (const auto& w : FENCE_WALLS) {
+                float dx = (w[2] + FOOT_R) - fabsf(p.pos.x - w[0]);
+                float dz = (w[3] + FOOT_R) - fabsf(p.pos.z - w[1]);
+                if (dx <= 0.0f || dz <= 0.0f) continue;
+                if (dx < dz) p.pos.x += (p.pos.x < w[0]) ? -dx : dx;
+                else         p.pos.z += (p.pos.z < w[1]) ? -dz : dz;
+            }
+        }
+    }
     if (p.pos.x >  gArenaHalf) p.pos.x =  gArenaHalf;
     if (p.pos.x < -gArenaHalf) p.pos.x = -gArenaHalf;
     if (p.pos.z >  gArenaHalf) p.pos.z =  gArenaHalf;
     if (p.pos.z < -gArenaHalf) p.pos.z = -gArenaHalf;
+}
+
+static void collideProps(Player& p) {
+    if (gProps.empty()) return;
+    gPropColGrid.forEachNear(p.pos.x, p.pos.z, FOOT_R + gPropMaxRadius, [&](int i) {
+        const PropInstance& pr = gProps[i];
+        float top = pr.y + pr.height;
+        if (p.pos.y >= top - 0.08f) return;
+        float dx = p.pos.x - pr.x, dz = p.pos.z - pr.z;
+        float rr = FOOT_R + pr.radius;
+        float d2 = dx * dx + dz * dz;
+        if (d2 >= rr * rr) return;
+        if (d2 < 1e-6f) { p.pos.x += rr; return; }
+        float d = sqrtf(d2), push = rr - d;
+        p.pos.x += dx / d * push;
+        p.pos.z += dz / d * push;
+    });
 }
 
 // Push the footprint out of tree trunks: radial cylinder resolve, same authority as
@@ -209,6 +259,7 @@ void movePlayer(Player& p, const InputState& in, float dt) {
     }
     collideXZ(p);
     collideTrees(p);
+    collideProps(p);
 
     // Wade limit: the sea (terrain below SEA_LEVEL) is walkable to waist depth, then
     // acts as a wall. Resolve per axis so the shoreline slides like box collision.

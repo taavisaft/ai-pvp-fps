@@ -56,12 +56,13 @@ out vec4 fragColor;
 // with a slope-scaled bias. Anything outside the light frustum is treated as lit.
 #include "atmosphere.glsl"
 uniform sampler2D landscapeMap;
-vec2 landscapeCover(vec2 xz) {
+vec4 landscapeCover(vec2 xz) {
     vec2 inside = step(abs(xz), vec2(1023.0));
-    return texture(landscapeMap, xz / 2048.0 + 0.5).rg * inside.x * inside.y;
+    return texture(landscapeMap, xz / 2048.0 + 0.5) * (inside.x * inside.y);
 }
 float farSun = 1.0;
 float canopy = 0.0;
+float terrainWet = 0.0;
 
 #include "shadow_bias.glsl"
 float sunVisibility(vec3 n, vec3 L) {
@@ -168,16 +169,48 @@ vec3 axisBlend(vec3 p) {
 // step (mips can't help — the interference is between the two lookups, not inside
 // one). gFar (0 near .. 1 far, set in main) fades the detail out to a band-limited
 // macro sample so distant terrain holds still.
+vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+// 3-tap hex stochastic sampling with per-cell random rotation + offset.
+// Eliminates both grid seams and directional streaks while keeping crisp mips.
+vec3 sampleStochastic(sampler2D s, vec2 uv) {
+    vec2 dx = dFdx(uv), dy = dFdy(uv);
+    vec2 sk = mat2(1.0, 0.0, -0.57735027, 1.15470054) * (uv * 1.15);
+    vec2 i = floor(sk);
+    vec2 f = fract(sk);
+    vec2 i0 = i;
+    vec2 i1 = i + (f.x > f.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    vec2 i2 = i + vec2(1.0, 1.0);
+    vec3 w = f.x > f.y ? vec3(1.0 - f.x, f.x - f.y, f.y)
+                       : vec3(1.0 - f.y, f.y - f.x, f.x);
+    w = w * w * (3.0 - 2.0 * w);
+    w /= (w.x + w.y + w.z);
+
+    vec2 h0 = hash22(i0), h1 = hash22(i1), h2 = hash22(i2);
+    float a0 = h0.x * 6.2831853, a1 = h1.x * 6.2831853, a2 = h2.x * 6.2831853;
+    mat2 r0 = mat2(cos(a0), -sin(a0), sin(a0), cos(a0));
+    mat2 r1 = mat2(cos(a1), -sin(a1), sin(a1), cos(a1));
+    mat2 r2 = mat2(cos(a2), -sin(a2), sin(a2), cos(a2));
+    return textureGrad(s, r0 * uv + h0, r0 * dx, r0 * dy).rgb * w.x
+         + textureGrad(s, r1 * uv + h1, r1 * dx, r1 * dy).rgb * w.y
+         + textureGrad(s, r2 * uv + h2, r2 * dx, r2 * dy).rgb * w.z;
+}
+
 float gFar = 0.0;
 vec3 antiTile(sampler2D s, vec3 p, float tile, vec3 an) {
     if (gFar >= 0.999) return textureLod(s, p.xz / (tile * 23.0), 4.0).rgb;
-    vec3 a = triplanarTex(s, p, tile, an);
-    // Second tap rotated ~37 deg AND at a wider, non-integer scale ratio. The
-    // rotation decorrelates the two grids so they no longer beat into a tight,
-    // camera-crawling moire; the lower blend weight shrinks whatever remains.
-    vec3 pr = vec3(p.x * 0.799 - p.z * 0.602, p.y, p.x * 0.602 + p.z * 0.799);
-    vec3 b = triplanarTex(s, pr, tile * 4.63, an);
-    vec3 fine = mix(a, b, 0.34);
+    vec3 fine;
+    if (an.y > 0.35) {
+        fine = sampleStochastic(s, p.xz / tile);
+    } else if (an.x >= an.z) {
+        fine = sampleStochastic(s, p.yz / tile);
+    } else {
+        fine = sampleStochastic(s, p.xy / tile);
+    }
     if (gFar <= 0.0) return fine;
     vec3 macro = textureLod(s, p.xz / (tile * 23.0), 4.0).rgb;
     return mix(fine, macro, gFar);
@@ -239,8 +272,10 @@ vec3 meadowLayer(vec3 p) {
     farSurface*=.90+.22*textureLod(meadowMap,p.xz/23.0,3.0).g;
     if(distance>=240.0) return farSurface;
     float growth=lobbyGrowth(p.xz);
-    vec3 litter=mix(texture(meadowMap,p.xz/1.35).rgb,
-                    texture(meadowMap,vec2(p.x*.799-p.z*.602,p.x*.602+p.z*.799)/6.25).rgb,.34);
+    vec2 wv = vec2(growthNoise(p.xz * 0.09 + vec2(11.0, -7.0)),
+                   growthNoise(p.xz * 0.09 + vec2(-19.0, 23.0))) - 0.5;
+    vec2 pw = p.xz + wv * 1.6;
+    vec3 litter = sampleStochastic(meadowMap, pw / 2.6);
     if(gFar>0.0) litter=mix(litter,textureLod(meadowMap,p.xz/31.0,4.0).rgb,gFar);
     float fibre=dot(litter,vec3(.299,.587,.114));
     vec3 dryGround=litter*vec3(.60,.70,.36);
@@ -249,33 +284,22 @@ vec3 meadowLayer(vec3 p) {
     float farField=smoothstep(30.0,90.0,distance);
     vec3 lush=fieldColor(p.xz,growth);
     lush=mix(lush,fieldColor(p.xz,.72),farField*.85);
-    vec3 deepGround=lush*(.65+fibre*1.15);
+    vec3 deepGround=lush*(.68+fibre*1.05);
     vec3 meadow=mix(dryGround,deepGround,growth*.85);
-    float macro=growthNoise(p.xz*.018+vec2(4,9));
-    float patches=growthNoise(p.xz*.11+vec2(31,-7));
-    // Keep a few-meter-scale field pattern after the grass cards thin out. Fade
-    // it when a noise cell approaches a pixel so distant hills do not shimmer.
-    float grain=.5;
-    {
-        grain=growthNoise(p.xz*.30+vec2(-13,21));
-        float grainFootprint=max(fwidth(p.x*.30),fwidth(p.z*.30));
-        grain=mix(.5,grain,1.0-smoothstep(.5,1.5,grainFootprint));
-    }
+    // Domain-warped, rotated multi-scale variation (no axis-aligned grid blotches).
+    vec2 wp = p.xz + wv * 6.5;
+    vec2 rp = vec2(wp.x * 0.80 - wp.y * 0.60, wp.x * 0.60 + wp.y * 0.80);
+    float macro   = growthNoise(wp * 0.022 + vec2(4.0, 9.0));
+    float patches = growthNoise(rp * 0.085 + vec2(31.0, -7.0));
+    float grain   = growthNoise(wp * 0.21  + vec2(-13.0, 21.0));
+    float grainFootprint = max(fwidth(p.x * 0.21), fwidth(p.z * 0.21));
+    grain = mix(0.5, grain, 1.0 - smoothstep(0.5, 1.5, grainFootprint));
     vec3 toEye=normalize(eyePos-p);
     float grazing=1.0-smoothstep(.04,.42,dot(normalize(vNormal),toEye));
     vec3 tips=mix(vec3(.43,.41,.17),vec3(.30,.37,.13),growth);
-    // Distant cards converge to lush ground color. Strong slope-based
-    // tip tint made the bare hillside look like broad tan contour bands.
     float tipMix=grazing*.24*(1.0-farField);
-    float detail=.64+.08*macro+.20*patches+.48*grain;
-    detail=mix(detail,1.0,farField*.75);
-    {
-        // A larger, warped sample of the scanned meadow supplies irregular
-        // mid-distance structure instead of more smooth value-noise bands.
-        vec2 photoUV=p.xz/20.0+vec2(macro,patches)*.23;
-        float photo=dot(textureLod(meadowMap,photoUV,3.0).rgb,vec3(.299,.587,.114));
-        detail*=mix(1.0,clamp(.62+photo,.76,1.20),farField);
-    }
+    float detail = 0.86 + 0.10 * macro + 0.10 * patches + 0.08 * grain;
+    detail = mix(detail, 1.0, farField * 0.65);
     vec3 field=mix(lush,tips,tipMix)*detail;
     vec3 result=mix(meadow,field,smoothstep(12.0,55.0,distance)*.94);
     if(splat==2 && distantGrassMute>0.0) {
@@ -289,7 +313,7 @@ vec3 meadowLayer(vec3 p) {
 // Blend grass/dirt/rock across the heightfield by surface slope (steep -> rock),
 // with a height bias (peaks rockier) and fbm-jittered band edges so the material
 // transitions look organic instead of contour-line clean. Erangel/Miramar look.
-vec3 splatTerrain(vec3 p, vec3 an) {
+vec3 splatTerrain(vec3 p, vec3 an, vec4 cover) {
     // Slope: steep faces -> rock. The heightfield is gentle (~few deg), so amplify
     // the slope before thresholding, plus a height term for whatever peaks exist.
     float slope  = 1.0 - clamp(normalize(vNormal).y, 0.0, 1.0);  // 0 flat .. 1 vertical
@@ -299,45 +323,34 @@ vec3 splatTerrain(vec3 p, vec3 an) {
     rw = max(rw, smoothstep(115.0, 175.0, p.y));  // bare rock on the mountain slopes
     // (band sits above the ~85 m playable ridge tops so they stay grassy)
 
-    float woodland = woodlandCover(p.xz) * (1.0 - rw);
+    float treeLitter = smoothstep(0.08, 0.62, cover.r + (vnoise(p.xz * 0.35) - 0.5) * 0.25);
+    float woodland = max(woodlandCover(p.xz), treeLitter * 0.92) * (1.0 - rw);
     // Full woodland hides the other layers; avoid sampling meadow/dirt/rock.
-    // Habitat height is below the snowline and above the coastal sand band.
     if (woodland > .999)
-        return woodlandFloor(p) * (.90 + .20 * fbm(p.xz * .03));
+        return woodlandFloor(p, cover.b, cover.a) * (.90 + .20 * fbm(p.xz * .03));
     vec3 grassC = meadowLayer(p);
     vec3 dirtC  = antiTile(dirtMap, p, dirtTile, an);
     vec3 rockC  = antiTile(rockMap, p, rockTile, an);
 
-    // Large-scale "biome" mask (~250 m features): bare dirt fields vs lush grass,
-    // so the ground reads as varied terrain even where it is near-flat.
-    // Kept rare and partial: the reference bog meadows are olive grass nearly
-    // everywhere — dirt shows as worn patches, not sand flats.
+    // Large-scale "biome" mask (~250 m features): bare dirt fields vs lush grass.
     float region    = fbm(p.xz * 0.004);
     float dirtField = smoothstep(0.52, 0.70, region) * 0.35;
 
-    // Dirt pulled toward olive so worn patches sit inside the bog's green, not on it.
-    // Height-aware blends: grass<->dirt at ground level, then rock poking through the
-    // result. Crisper interlocking seams than the old linear albedo average, which
-    // left both layers half-transparent through every transition (the "muddy" read).
     vec3 dirtCol = dirtC * vec3(0.86, 0.90, 0.66);
     vec3 ground  = heightBlend(grassC, dirtCol, dirtField);
     vec3 col     = heightBlend(ground, rockC, rw);
-    if (woodland > 0.001) col = heightBlend(col, woodlandFloor(p), woodland);
+    if (woodland > 0.001) col = heightBlend(col, woodlandFloor(p, cover.b, cover.a), woodland);
 
-    // Beach: below ~1.2 m the ground fades to wet sand (tinted dirt), continuing
-    // under the waterline so the shallows read as seabed through the water plane.
-    // Narrow band, muddy-olive tint: inland river bogs sit near sea level too, and
-    // they must read as wet meadow, not desert (the pale tan flooded every valley).
+    // Beach: below ~1.2 m the ground fades to wet sand (tinted dirt).
     float sand = 1.0 - smoothstep(0.25, 0.95, p.y);
-    // Coast-only: the shoreline lives far west (x < ~-350). Inland low ground is
-    // river bog and stays green — without this gate every valley floor went tan.
     sand *= 1.0 - smoothstep(-600.0, -350.0, p.x);
-    col = mix(col, dirtC * vec3(0.98, 0.96, 0.72), sand);
+    float wetSand = sand * (1.0 - smoothstep(0.0, 0.55, p.y));
+    terrainWet = max(terrainWet, wetSand * 0.65);
+    col = mix(col, dirtC * mix(vec3(0.98, 0.96, 0.72), vec3(0.62, 0.60, 0.46), wetSand), sand);
 
     col *= 0.90 + 0.20 * fbm(p.xz * 0.03);
 
-    // Snowcaps on the vista mountains: altitude band with a noise-ragged snowline,
-    // thinning on steep faces so dark rock ribs streak through (the Altai look).
+    // Snowcaps on the vista mountains.
     float snowLine = 210.0 + (fbm(p.xz * 0.01) - 0.5) * 70.0;
     float snow = smoothstep(snowLine, snowLine + 60.0, p.y);
     snow *= 0.35 + 0.65 * smoothstep(0.35, 0.75, normalize(vNormal).y);
@@ -353,23 +366,41 @@ float lobbyWear(vec2 p) {
     float trail = 1.0-smoothstep(.7,2.2,abs(p.y-19.0-2.0*sin(p.x*.10)));
     return max(range, trail*.92);
 }
-vec3 lobbyTerrain(vec3 p, vec3 an) {
+vec3 lobbyTerrain(vec3 p, vec3 an, vec4 cover) {
     float roadOffset=trainingRoadOffset(p.xz);
     float roadEdge=(vnoise(p.xz*8.0)-.5)*.12;
     if(trainingPavementEdge(p.xz)<roadEdge) return trainingPavementColor(p,roadOffset);
     float wear=lobbyWear(p.xz);
-    float woodland=woodlandCover(p.xz);
-    float rock=smoothstep(.16,.38,1.0-normalize(vNormal).y);
-    // A full woodland interior needs no meadow or dirt triplanar sampling.
-    if(woodland*(1.0-wear)>.999 && rock<.001) return woodlandFloor(p);
+    float edgeNoise=(vnoise(p.xz*0.35)-0.5)*0.28;
+    // Per-tree canopy footprint creates needles/leaves/root soil under EVERY tree,
+    // including lone trees and forest edges, not just broad biome patches.
+    float treeLitter=smoothstep(0.08,0.62,cover.r+edgeNoise);
+    float woodland=max(woodlandCover(p.xz),treeLitter*0.95);
+    float slope=1.0-normalize(vNormal).y;
+    float rock=smoothstep(.18,.38,slope+(vnoise(p.xz*0.14)-0.5)*0.08);
+    float scree=smoothstep(.15,.28,slope+(vnoise(p.xz*0.11+vec2(9.0,-5.0))-0.5)*0.07)*(1.0-rock);
+    // Pond shoreline & low-hollow damp mud.
+    float pondDist=length((p.xz-vec2(0.0,184.0))/vec2(48.0,34.0));
+    float shoreWet=(1.0-smoothstep(0.85,1.35,pondDist))*(1.0-smoothstep(5.7,7.6,p.y+edgeNoise*0.5));
+    terrainWet=shoreWet;
+    // A full woodland interior away from slopes/water needs no meadow/dirt sampling.
+    if(woodland*(1.0-wear)>.999 && rock<.001 && scree<.001 && shoreWet<.001)
+        return woodlandFloor(p,cover.b,cover.a);
     vec3 meadow=meadowLayer(p);
-    vec3 soil=antiTile(dirtMap,p,.85,an)*vec3(.65,.58,.46);
-    meadow=mix(meadow,soil,.18*(1.0-lobbyGrowth(p.xz)));
+    // Macro open-field variation: drier warm rises vs cooler damp hollows.
+    float macroDry=smoothstep(0.35,0.75,vnoise(p.xz*0.015+vec2(7.0,-11.0)));
+    meadow*=mix(vec3(0.93,0.98,0.91),vec3(1.05,1.02,0.90),macroDry);
+    vec3 soil=antiTile(dirtMap,p,2.2,an)*vec3(.65,.58,.46);
+    meadow=mix(meadow,soil,.16*(1.0-lobbyGrowth(p.xz)));
     wear = clamp(wear+(vnoise(p.xz*2.4)-.5)*.20*wear,0.0,1.0);
-    vec3 ground = mix(meadow,soil,wear);
+    vec3 ground = heightBlend(meadow,soil,max(wear,scree*0.40));
     woodland*=1.0-wear;
-    if(woodland>.001) ground=heightBlend(ground,woodlandFloor(p),woodland);
-    ground = mix(ground,antiTile(rockMap,p,1.4,an)*.75,rock);
+    if(woodland>.001) ground=heightBlend(ground,woodlandFloor(p,cover.b,cover.a),woodland);
+    if(rock>.001) ground=heightBlend(ground,antiTile(rockMap,p,1.4,an)*.75,rock);
+    if(shoreWet>.001) {
+        vec3 mud=soil*vec3(0.52,0.48,0.42);
+        ground=mix(ground,mud,shoreWet*0.82);
+    }
     // Offline catalogue swatches, matching nature_preview.h's grass mask.
     if(p.x>6.0 && p.x<70.0 && p.z>92.0 && p.z<148.0) {
         for(int i=0;i<4;++i) {
@@ -378,7 +409,7 @@ vec3 lobbyTerrain(vec3 p, vec3 an) {
             vec3 sample=meadow;
             if(i==1) sample=soil;
             if(i==2) sample=antiTile(rockMap,p,1.4,an)*.75;
-            if(i==3) sample=woodlandFloor(p);
+            if(i==3) sample=woodlandFloor(p,0.7,0.2);
             ground=mix(ground,sample,patch);
         }
     }
@@ -419,16 +450,16 @@ void main() {
         if (texel.a < 0.03) discard;
         c = texel.rgb * tint;   // UV facade or transparent environment decal
     } else if (lit == 1 && splat == 2) {
+        vec4 cover = landscapeCover(worldPos.xz);
         vec3 smoothAxis = pow(abs(normalize(vNormal)), vec3(8.0));
-        c = lobbyTerrain(worldPos, smoothAxis / (smoothAxis.x + smoothAxis.y + smoothAxis.z));
-        vec2 cover = landscapeCover(worldPos.xz);
-        c *= mix(vec3(1.0), vec3(.74,.78,.70), cover.r);
+        c = lobbyTerrain(worldPos, smoothAxis / (smoothAxis.x + smoothAxis.y + smoothAxis.z), cover);
+        c *= mix(vec3(1.0), vec3(.84,.86,.80), cover.r);
         canopy = cover.r;
         farSun = 1.0 - .85 * cover.g;
     } else if (lit == 1 && splat == 1) {
-        c = splatTerrain(worldPos, axisBlend(worldPos));
-        vec2 cover = landscapeCover(worldPos.xz);
-        c *= mix(vec3(1.0), vec3(.80,.83,.76), cover.r);
+        vec4 cover = landscapeCover(worldPos.xz);
+        c = splatTerrain(worldPos, axisBlend(worldPos), cover);
+        c *= mix(vec3(1.0), vec3(.86,.88,.82), cover.r);
         canopy = cover.r;
         farSun = 1.0 - .85 * cover.g;
     } else if (lit == 1 && grass == 1) {
@@ -450,14 +481,22 @@ void main() {
     if (lit == 1) {
         vec3 n = (hasNormal == 1) ? normalize(vNormal)
                                   : normalize(cross(dFdx(worldPos), dFdy(worldPos)));
-        if (splat == 2) {
-            // Fine soil relief fades before it can shimmer at distance.
-            vec2 p = worldPos.xz*9.0;
-            float strength = .15*(1.0-smoothstep(5.0,24.0,camDist));
-            strength*=smoothstep(-1.2,0.0,trainingPavementEdge(worldPos.xz));
-            vec2 bump = vec2(vnoise(p+vec2(.1,0))-vnoise(p-vec2(.1,0)),
-                             vnoise(p+vec2(0,.1))-vnoise(p-vec2(0,.1)));
-            n = normalize(n-vec3(bump.x,0,bump.y)*strength);
+        if (splat == 1 || splat == 2) {
+            // Two-scale micro-relief normal (clods/roots + fine grit/needles), faded
+            // cleanly with distance so terrain catches low sunlight without shimmer.
+            float nearMask = 1.0 - smoothstep(8.0, 38.0, camDist);
+            if (splat == 2) nearMask *= smoothstep(-1.2, 0.0, trainingPavementEdge(worldPos.xz));
+            if (nearMask > 0.01) {
+                vec2 p1 = worldPos.xz * 3.5;
+                vec2 p2 = worldPos.xz * 12.0;
+                vec2 b1 = vec2(vnoise(p1 + vec2(.15, 0)) - vnoise(p1 - vec2(.15, 0)),
+                               vnoise(p1 + vec2(0, .15)) - vnoise(p1 - vec2(0, .15)));
+                vec2 b2 = vec2(vnoise(p2 + vec2(.12, 0)) - vnoise(p2 - vec2(.12, 0)),
+                               vnoise(p2 + vec2(0, .12)) - vnoise(p2 - vec2(0, .12)));
+                float fineFade = 1.0 - smoothstep(4.0, 18.0, camDist);
+                vec2 bump = b1 * 0.24 + b2 * (0.16 * fineFade);
+                n = normalize(n - vec3(bump.x, 0.0, bump.y) * nearMask);
+            }
         }
         vec3 L = normalize(sunDir);
 
@@ -471,6 +510,7 @@ void main() {
         vec3 lit3    = c * (sun + ambient);
 
         float surfaceSpec = authoredMaterial == 1 ? (vMaterial.a>=2.0 ? .015 : abs(vMaterial.a)) : specular;
+        if (terrainWet > 0.01) surfaceSpec = max(surfaceSpec, terrainWet * 0.28);
         if (surfaceSpec > 0.0) {
             vec3 V = normalize(eyePos - worldPos);
             vec3 H = normalize(L + V);
