@@ -46,8 +46,18 @@ void QuadrupedGait::solveLeg(int leg, glm::vec3 forward, float swing, float load
         const glm::vec3 toAnkle = legAnkle[leg] - paw;
         if (glm::dot(toAnkle, toAnkle) > 1e-6f) meta = glm::normalize(glm::mix(meta, glm::normalize(toAnkle), legShape));
     }
-    // The front wrist never folds past ~140 degrees in the clips: if the chosen pastern
-    // would fold it further, turn the pastern toward the forearm's line and solve again.
+    // Anatomical ranges, measured over every clip: each joint's signed bend (180 = straight,
+    // the side measured against the line across the hips or shoulders). Elbow, stifle:
+    // one way only. Wrist: no tighter than 140 at a walk, the clips' 84 at a gallop.
+    const glm::vec3 sideV = glm::normalize(leg % 2 ? j[0] - joints[other] : joints[other] - j[0]);
+    auto bendOf = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c) {
+        const glm::vec3 u = glm::normalize(a - b), v = glm::normalize(c - b);
+        const float angle = glm::degrees(acosf(glm::clamp(glm::dot(u, v), -1.f, 1.f)));
+        return glm::dot(glm::cross(u, v), sideV) >= 0 ? angle : 360.f - angle;
+    };
+    const float upperLo = hind ? 30.f : 199.f, upperHi = hind ? 146.f : 312.f;
+    const float lowerLo = hind ? 214.f : glm::mix(140.f, 84.f, weight[2]), lowerHi = hind ? 334.f : 225.f;
+    auto excess = [](float a, float lo, float hi) { return a < lo ? lo - a : a > hi ? a - hi : 0.f; };
     for (int pass = 0; pass < 4; ++pass) {
         glm::vec3 ankle = paw + meta * len[2];
         glm::vec3 delta = ankle - j[0];
@@ -55,7 +65,10 @@ void QuadrupedGait::solveLeg(int leg, glm::vec3 forward, float swing, float load
         glm::vec3 axis = distance > 1e-4f ? delta / distance : -up;
         const float straightest = glm::radians(species->maxExtend[k]);
         const float longest = sqrtf(len[0] * len[0] + len[1] * len[1] - 2.f * len[0] * len[1] * cosf(straightest));
-        float reach = glm::clamp(distance, fabsf(len[0] - len[1]) + .001f, fminf(longest, len[0] + len[1] - .001f));
+        // Never folded tighter than the clips: elbow 48, stifle 30 degrees.
+        const float tightest = glm::radians(hind ? 30.f : 48.f);
+        const float shortest = sqrtf(len[0] * len[0] + len[1] * len[1] - 2.f * len[0] * len[1] * cosf(tightest));
+        float reach = glm::clamp(distance, fmaxf(shortest, fabsf(len[0] - len[1]) + .001f), fminf(longest, len[0] + len[1] - .001f));
         // Bend forward (stifle) or back (elbow), and a little outward: with the paws
         // tracking toward the midline the knees stay out under the hips, as in the clips.
         const glm::vec3 outward = glm::vec3(-forward.z, 0, forward.x) * (leg % 2 ? 1.f : -1.f);
@@ -76,12 +89,17 @@ void QuadrupedGait::solveLeg(int leg, glm::vec3 forward, float swing, float load
         pole = glm::dot(pole, pole) > 1e-6f ? glm::normalize(pole) : poleDir;
         float along = (len[0] * len[0] - len[1] * len[1] + reach * reach) / (2.f * reach);
         float bendOut = sqrtf(fmaxf(0.f, len[0] * len[0] - along * along));
-        j[1] = j[0] + axis * along + pole * bendOut;
         j[2] = j[0] + axis * reach;
+        j[1] = j[0] + axis * along + pole * bendOut;
+        const glm::vec3 mirrored = j[0] + axis * along - pole * bendOut;    // the knee bent the other way
+        if (excess(bendOf(j[0], j[1], j[2]), upperLo, upperHi) > excess(bendOf(j[0], mirrored, j[2]), upperLo, upperHi))
+            j[1] = mirrored;
         j[3] = j[2] - meta * len[2];
-        if (hind) break;
-        const glm::vec3 forearm = glm::normalize(j[2] - j[1]);
-        if (glm::dot(forearm, -meta) > cosf(glm::radians(40.f))) break;    // wrist at least 140 degrees open
-        meta = glm::normalize(meta - forearm * .6f);
+        // Wrist / hock out of range: turn the pastern back inside it and solve again.
+        const float lower = bendOf(j[1], j[2], j[3]);
+        const float over = lower < lowerLo ? lowerLo - lower : lower > lowerHi ? lowerHi - lower : 0.f;
+        if (over == 0.f) break;
+        const float t = glm::radians(over);
+        meta = glm::normalize(meta * cosf(t) + glm::cross(sideV, meta) * sinf(t) + sideV * glm::dot(sideV, meta) * (1.f - cosf(t)));
     }
 }

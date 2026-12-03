@@ -20,7 +20,7 @@ public:
                 Sit, Lie, LimpFront, LimpHind, LookAround, Afraid,
                 Angry, StrikeLow, StrikeHigh, LeapAhead, LeapLeft, LeapRight, Glance, Scent, Eat, SitUp,
                 HitLeft, HitRight, DieLeft, DieRight, HitSitting, HitLying, DieSitting, DieLying,
-                StartRun, StartSprint, TurnAbout, MoveCount };
+                StartRun, StartSprint, TurnAbout, Pounce, LieDirect, MoveCount };
 
     bool active = false;
     void init(glm::vec3 near);
@@ -84,7 +84,7 @@ private:
     void stepRestHit(float dt, GaitInput& in);    // shot while sitting or lying
     int restHit = -1;
     bool mirror = false;
-    float restHitTime = 0;
+    float restHitTime = 0, jumpTime = -1.f;
     int clipCount = 0, clip = -1;                 // -1: no clip shown
     bool syncSpeed = false, menuOpen = false, mouseWas = false;
     float menuYaw = 0, menuPitch = 0;

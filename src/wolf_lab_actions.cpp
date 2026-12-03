@@ -4,6 +4,25 @@
 // Attack moves: the angry stance eases in and out; strikes and leaps start every
 // 4 s and move the root along their clip's measured travel and turn.
 void WolfLab::stepAction(float dt, GaitInput& in) {
+    if (move == Pounce) {
+        action = -1;
+        if (jumpTime < 0.f && body.state == QuadrupedBody::Standing && moveTime > .8f && fmodf(moveTime, 4.f) < dt)
+            jumpTime = 0.f;
+        if (jumpTime >= 0.f) {
+            jumpTime += dt / .78f;
+            if (jumpTime >= 1.f) { jumpTime = -1.f; return; }
+            const float a = glm::radians(heading);
+            const glm::vec3 f(cosf(a), 0, sinf(a));
+            const float boost = sinf(glm::clamp((jumpTime - .18f) / .66f, 0.f, 1.f) * 3.14159265f);
+            const float v = speed * (.5f + 1.15f * boost);
+            root += f * (v - speed) * dt;    // extra ballistic surge over the treadmill speed
+            in.root = root;
+            in.velocity = f * v;
+            in.jump = jumpTime;
+            in.jumpHeight = .65f;
+        }
+        return;
+    }
     using A = ActionProfile;
     const bool stance = move == Angry || move == StrikeLow || move == StrikeHigh;
     const float goal = move == Angry ? (fmodf(moveTime, 6.f) < 3.f ? 1.f : 0.f) : stance ? 1.f : 0.f;
@@ -58,6 +77,14 @@ void WolfLab::stepAction(float dt, GaitInput& in) {
 // Shot while resting: sit (or lie) down, then every 5 s the measured flinch; or once,
 // the measured death, held as it fell, then up again after a while.
 void WolfLab::stepRestHit(float dt, GaitInput& in) {
+    if (move == LieDirect) {    // the clips' direct stand <-> lie, no sitting stage
+        const bool down = fmodf(moveTime, 12.f) > 1.f && fmodf(moveTime, 12.f) < 8.f;
+        sit = lie = down ? fminf(1.f, lie + dt / 1.87f) : fmaxf(0.f, lie - dt / 2.3f);
+        in.sit = sit;
+        in.lie = lie;
+        in.lieDirect = true;
+        return;
+    }
     const bool die = move == DieSitting || move == DieLying, lying = lie > .5f;
     if (move != HitSitting && move != HitLying && !die) return;
     if (restHit < 0 && body.state == QuadrupedBody::Standing && moveTime > 5.f &&

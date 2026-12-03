@@ -68,7 +68,7 @@ struct Renderer {
     glm::vec3 shadowFocus = glm::vec3(0.0f);  // camera eye the sun frustum is centered on
     int       fbW = 0, fbH = 0;   // drawable size, to restore viewport after shadow pass
     // Daylight palette — single source of truth, pushed to both basic and sky programs.
-    // All fields are set together by setAtmosphere(); defaults = ATMO_CLEAR.
+    // All fields are set together by setAtmosphere(); initializers = ATMO_CLEAR palette.
     glm::vec3 sunDir        = glm::normalize(glm::vec3(0.50f, 0.65f, 0.25f));
     glm::vec3 sunColor      = {1.00f, 0.96f, 0.88f};
     glm::vec3 skyZenith     = {0.30f, 0.50f, 0.78f};
@@ -79,7 +79,7 @@ struct Renderer {
     float cloudAmount  = 0.20f;   // drifting cloud-shadow strength 0..1
     float exposure     = 0.82f;   // pre-tonemap exposure
     float saturation   = 1.12f;   // grade saturation (1 = neutral)
-    int   atmoPreset   = 0;       // ATMO_* currently applied
+    int   atmoPreset   = 1;       // ATMO_* currently applied (starts ATMO_OVERCAST)
 
     // Atmosphere presets: DayZ overcast gloom / PUBG warm clear / golden-hour dusk.
     enum Atmo { ATMO_CLEAR = 0, ATMO_OVERCAST, ATMO_GOLDEN, ATMO_CLOUDY_EVENING, ATMO_SUNSET, ATMO_COUNT };

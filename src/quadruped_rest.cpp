@@ -39,22 +39,36 @@ void QuadrupedGait::applyRest(float dt, const GaitInput& in, glm::vec3 forward, 
         return a + (b - a) * span9(move.progress[j], t)
                + forward * span9(bow, t, 3) + up * span9(bow + 1, t, 3) + right * span9(bow + 2, t, 3);
     };
-    enum { SitDown, SitUp, LieDown, LieUp, HitSit, HitLie, DieSit, DieLie };
+    enum { SitDown, SitUp, LieDown, LieUp, HitSit, HitLie, DieSit, DieLie, StandLie, LieStand };
     const bool down = in.lie > .5f;
+    // Direct stand <-> lie: forequarters fold down first (sphinx) / push up first
+    // when sit and lie advance together, instead of passing through an upright sit.
+    const bool directLie = in.lie > .02f && in.sit < .98f && in.sitUp <= 0.f && in.restHit < 0;
     for (int j = 0; j < JointCount; ++j) {
         glm::vec3 sat = world(species->rest[0][j]);
         const glm::vec3 lain = world(species->rest[1][j]);
         if (in.sitUp > 0) sat = glm::mix(sat, world(species->rest[2][j]), in.sitUp);    // up on the haunches
         glm::vec3 rest = sat;
-        if (in.lie > 0) rest = lying ? travel(LieDown, j, in.lie, sat, lain) : travel(LieUp, j, 1.f - in.lie, lain, sat);
+        if (in.lieDirect) rest = lain;    // stand <-> lie in one move: the sit layer below carries it
+        else if (in.lie > 0) rest = lying ? travel(LieDown, j, in.lie, sat, lain) : travel(LieUp, j, 1.f - in.lie, lain, sat);
         const bool trunk = j == Chest || j == SpineA || j == SpineB || j == ScapulaLeft || j == ScapulaRight;
         if (trunk) rest.y += breath;
         // Shot while resting: the measured flinch (out from the pose and back), or the
         // fall from the pose into the clip's dead pose.
         if (in.restHit == 0) rest = travel(down ? HitLie : HitSit, j, in.restHitTime, rest, rest);
         else if (in.restHit == 1) rest = travel(down ? DieLie : DieSit, j, in.restHitTime, rest, world(species->rest[down ? 4 : 3][j]));
-        if (in.sit < 1.f)
-            rest = sitting ? travel(SitDown, j, in.sit, joints[j], rest) : travel(SitUp, j, 1.f - in.sit, rest, joints[j]);
+        if (directLie) {
+            const bool front = j == Chest || j == NeckBase || j == NeckMid || j == Head || j == Muzzle
+                            || j == SpineB || j == ScapulaLeft || j == ScapulaRight
+                            || (j >= FrontLeft && j < HindLeft);
+            const float u = glm::clamp(.5f * (in.sit + in.lie), 0.f, 1.f);
+            // Forequarters lead both ways: chest folds down first, and pushes up first on rising.
+            const float phase = lying ? (front ? smooth(0.f, .68f, u) : smooth(.28f, 1.f, u))
+                                      : (front ? smooth(.32f, 1.f, u) : smooth(0.f, .72f, u));
+            rest = glm::mix(joints[j], lain + glm::vec3(0, trunk ? breath : 0.f, 0), phase);
+        } else if (in.sit < 1.f)
+            rest = sitting ? travel(in.lieDirect ? StandLie : SitDown, j, in.sit, joints[j], rest)
+                           : travel(in.lieDirect ? LieStand : SitUp, j, 1.f - in.sit, rest, joints[j]);
         joints[j] = rest;
     }
 

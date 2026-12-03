@@ -23,7 +23,10 @@ ACTIONS = (('Angry stance', 'StandAngry_Breathing_01'), ('Standing attack, low',
            ('Eating from a carcass', 'Stand_Eating_01_Deer'), ('Hit from the left', 'Hit_Stand_L01'),
            ('Hit from the right', 'Hit_Stand_R01'), ('Dying, falls left', 'Death_Stand_L01'),
            ('Dying, falls right', 'Death_Stand_R01'), ('Burst start to a run', 'Trans_Stand_to_Run'),
-           ('Burst start to a sprint', 'Trans_Stand_to_Sprint'), ('Turn about at a run (right)', 'Trans_Run_Turn180'))
+           ('Burst start to a sprint', 'Trans_Stand_to_Sprint'), ('Turn about at a run (right)', 'Trans_Run_Turn180'),
+           ('Burst start to a run, other take', 'Trans_Stand_to_Run_3f'),
+           ('Burst start to a sprint, other take', 'Trans_Stand_to_Sprint_3f'),
+           ('Starting to stalk', 'Trans_Stand_to_Sneak'))
 SAMPLES = 33
 PELVIS, CHEST, MUZZLE = 0, 1, 4
 PAWS = (8, 12, 16, 20)

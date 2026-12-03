@@ -24,7 +24,7 @@ const SDL_Scancode keyCodes[KeyCount] = {
 const float timeScales[] = {1.f, .5f, .25f, .1f};
 const float defaultSpeed[WolfLab::MoveCount] = {0, 1.4f, 2.5f, 8.f, 0, 2.5f, 2.5f, .3f, .6f, 0, 0, 0,
                                                 0, 0, 0, 0, 1.4f, 1.4f, 3.f, 0, 0, 1.4f, 1.4f, 0, 1.4f,
-                                                0, 0, 0, 8.f, 8.f, 8.f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8.f, 12.f, 7.f};
+                                                0, 0, 0, 8.f, 8.f, 8.f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8.f, 12.f, 7.f, 4.5f, 0};
 }
 
 const char* WolfLab::moveName(int m) {
@@ -39,7 +39,8 @@ const char* WolfLab::moveName(int m) {
         "hit from the left (every 4 s)", "hit from the right (every 4 s)", "dying, falls left (every 6 s)",
         "dying, falls right (every 6 s)", "hit while sitting (every 5 s)", "hit while lying (every 5 s)",
         "dying while sitting", "dying while lying", "burst start to a run (every 4 s)",
-        "burst start to a sprint (every 4 s)", "turn about at a run (every 4 s, left and right)"};
+        "burst start to a sprint (every 4 s)", "turn about at a run (every 4 s, left and right)",
+        "dynamic pounce (every 4 s, clip-free)", "lie down from standing and get up (every 12 s)"};
     return names[m];
 }
 
@@ -194,10 +195,10 @@ void WolfLab::tick(float dt) {
     const bool down = restCycle > 1.f && restCycle < (move == Lie ? 10.f : 7.f);
     const bool shotResting = move >= HitSitting && move <= DieLying;    // these sit (or lie) and stay down
     const float lieGoal = ((move == Lie && down) || move == HitLying || move == DieLying) && sit > .97f ? 1.f : 0.f;
-    lie += glm::clamp(lieGoal - lie, -dt / 2.17f, dt / 2.17f);    // clip durations
+    if (move != LieDirect) lie += glm::clamp(lieGoal - lie, -dt / 2.17f, dt / 2.17f);    // clip durations
     upright += glm::clamp((move == SitUp && down && sit > .97f ? 1.f : 0.f) - upright, -dt, dt);
     const float sitGoal = shotResting || ((move == Sit || move == Lie || move == SitUp) && (down || lie > .02f || upright > .02f)) ? 1.f : 0.f;
-    sit += glm::clamp(sitGoal - sit, -dt / 1.57f, dt / 1.57f);
+    if (move != LieDirect) sit += glm::clamp(sitGoal - sit, -dt / 1.57f, dt / 1.57f);
     in.sit = sit;
     in.lie = lie;
     in.sitUp = upright;
@@ -247,7 +248,7 @@ void WolfLab::tick(float dt) {
     stepClip(dt);
     if (root.x - stage.x > 12.f) shift(glm::vec3(-24.f, 0, 0));    // treadmill wrap
 
-    const float jawGoal = v > 4.f ? .3f : 0.f, earGoal = move == Alert ? 1.f : move == Sniff ? .4f : .3f;
+    const float jawGoal = jumpTime >= 0.f ? .9f : v > 4.f ? .3f : 0.f, earGoal = move == Alert ? 1.f : move == Sniff ? .4f : .3f;
     jaw += glm::clamp(jawGoal - jaw, -dt * 6.f, dt * 6.f);
     ears += glm::clamp(earGoal - ears, -dt * 4.f, dt * 4.f);
     for (size_t i = 0; i + 1 < footfall.size(); ++i) footfall[i] = footfall[i + 1];
@@ -266,6 +267,7 @@ void WolfLab::selectMove(int m) {
     sit = lie = angry = upright = 0;
     restHit = -1;
     action = -1;
+    jumpTime = -1.f;
     stride = {};
     shown = {};
     root = stage - glm::vec3(8, 0, 0);

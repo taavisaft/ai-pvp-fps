@@ -27,6 +27,8 @@ public:
     bool fleeing() const { return mode == Flee; }
     glm::vec3 position() const { return root; }
     glm::vec3 velocity() const { return moved; }
+    bool wary() const { return mode == Alert || scanning > 0; }    // head up, watching: a stalker freezes
+    float threatHiding = 0;    // set by a predator: 1 creeping low and slow, 0 in the open
 
     QuadrupedGait gait;
     QuadrupedBody body;
@@ -40,6 +42,8 @@ private:
 
     glm::vec3 spawn{0}, home{0}, root{0}, target{0}, moved{0};
     float clock = 0, heading = 0, speed = 0, timer = 0, stamina = 1, calm = 0, deadTime = 0, zig = 0;
+    float noticed = 0, scan = 3, scanning = 0;    // senses: how sure it is of a threat; head-up scans
+    glm::vec3 lastThreat{0};
     int bite = -1;
     Part part = Trunk;
     Mode mode = Graze;

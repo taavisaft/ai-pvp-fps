@@ -3,6 +3,7 @@
 #include "terrain.h"
 #include "tree_scatter.h"
 #include <cmath>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 
@@ -41,7 +42,10 @@ float approach(float v, float to, float rate) { return v + glm::clamp(to - v, -r
 
 void PracticeWolf::reset(const glm::vec3& at) {
     const glm::vec3 from = at;   // `at` may alias our own spawn
+    uint32_t keepSeed = seed;    // choices differ each life and each run (FPS_WOLF_SEED fixes them)
+    if (keepSeed == PracticeWolf{}.seed) keepSeed ^= uint32_t(getenv("FPS_WOLF_SEED") ? atoi(getenv("FPS_WOLF_SEED")) : time(nullptr)) * 2654435761u;
     *this = PracticeWolf{};
+    seed = keepSeed * 747796405u + 1u;
     spawn = from;
     log = getenv("FPS_WOLF_LOG") != nullptr;
     if (const char* v = getenv("FPS_WOLF_SPEED")) treadmill = glm::clamp(float(atof(v)), 0.f, 14.f);
@@ -95,7 +99,7 @@ void PracticeWolf::choose(const Player& player) {
     bool moving = mode == Walk || mode == Trot || mode == Run;
     if (moving && !pickTarget(mode == Run ? 14.f : 5.f, mode == Run ? 30.f : 16.f)) mode = Idle;
     if (mode == Stalk) target = onGround(player.pos + glm::normalize(root - player.pos) * 5.f);
-    lieDown = random() < .6f;
+    if (lie < .02f) lieDown = random() < .6f;    // never mid-way down or up
     perch = !lieDown && random() < .35f;
     timer = mode == Rest ? 10.f + 15.f * random() : mode == Sniff ? 4.f + 4.f * random() : mode == Idle ? 2.f + 3.f * random()
           : mode == Watch ? 3.f + 4.f * random() : 25.f;
@@ -156,7 +160,7 @@ void PracticeWolf::tick(float dt, const Player& player, PracticePrey* preyIn) {
     case Flee: desired = 6.5f; break;
     case Stalk: desired = .55f; break;
     case Sniff: desired = .25f; break;
-    case Hunt: desired = prey && glm::distance(prey->position(), root) > 30.f ? 2.7f : .9f; break;
+    case Hunt: desired = huntPace; break;    // set by the hunt tactic
     case Chase: desired = 12.5f; break;
     case Lunge: desired = 13.f; break;
     case Feed: desired = .2f; break;
@@ -240,7 +244,7 @@ void PracticeWolf::tick(float dt, const Player& player, PracticePrey* preyIn) {
     strain = fmaxf(load, strain - dt * 25.f);
     const float trigger = fminf((body.strength < .95f ? .15f : .25f) + .04f * speed, .35f)    // skip gait sway
                           + fminf(.03f * strain, .4f);
-    if (body.state == QuadrupedBody::Standing && mode != Hold && action < 0 && sit < .01f && stepTime <= 0 && glm::length(offset) > trigger) {
+    if (body.state == QuadrupedBody::Standing && mode != Hold && action < 0 && !jumping && sit < .01f && stepTime <= 0 && glm::length(offset) > trigger) {
         glm::vec2 m = offset * fminf(1.f, .5f / glm::length(offset));
         glm::vec3 to = onGround(root + glm::vec3(m.x, 0, m.y));
         if (animalClearPath(root, to, Footprint)) {
@@ -261,7 +265,7 @@ void PracticeWolf::tick(float dt, const Player& player, PracticePrey* preyIn) {
 
     GaitInput in;
     in.root = root;
-    in.velocity = action >= 0 ? actionVelocity : forward * speed;
+    in.velocity = (action >= 0 || jumping) ? actionVelocity : forward * speed;
     in.shift = stepVelocity;
     in.urgency = stepTime > 0 ? 1.f : 0.f;
     in.heading = heading;

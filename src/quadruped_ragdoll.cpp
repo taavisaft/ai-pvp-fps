@@ -161,6 +161,14 @@ void QuadrupedBody::step(float dt, const QuadrupedGait& pose, glm::vec3 planned)
     const Frame target = torso(pose.joints.data());
     const glm::vec3 poseCore = (pose.joints[J::Pelvis] + pose.joints[J::Chest] - lastPose[J::Pelvis] - lastPose[J::Chest]) * .5f;
     const bool jump = glm::dot(poseCore, poseCore) > .25f;    // gait reset: no target velocity
+    glm::vec3 planAccel(0);
+    if (dt > 0 && hasPlanned && !jump) {
+        planAccel = (planned - lastPlanned) / dt;
+        const float mag = glm::length(planAccel);
+        if (mag > 8.f) planAccel *= 8.f / mag;
+    }
+    lastPlanned = planned;
+    hasPlanned = dt > 0 && !jump;
     int contacts = 0;
     for (int leg = 0; leg < 4; ++leg) {
         const glm::vec3& q = p[J::FrontLeft + 4 * leg + 3];
@@ -187,6 +195,7 @@ void QuadrupedBody::step(float dt, const QuadrupedGait& pose, glm::vec3 planned)
                 glm::vec3 drive = (pose.joints[i] - p[i]) * kWorld + (poseVel - v) * dWorld;
                 drive.x *= support;
                 drive.z *= support;
+                drive += planAccel * (support * strength * .75f);
                 drive.y += Gravity * support * strength;      // legs carry the weight
                 const float k = stiff[i] * s2, c = 2.f * sqrtf(stiff[i]) * .9f * strength;
                 glm::vec3 shape = (posture - p[i]) * k + (coreVel + poseVel - (jump ? glm::vec3(0) : poseCore / dt) - v) * c;

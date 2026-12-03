@@ -39,29 +39,32 @@ void PracticeWolf::release(const char* why) {
 void PracticeWolf::hunt(float dt, PracticePrey* p) {
     prey = p;
     if (!prey || treadmill > 0) return;
+    prey->threatHiding = mode == Hunt && crouch > .5f && speed < 1.5f ? crouch : 0.f;    // low and slow: hard to see
     huntCooldown -= dt;
     const Mode before = mode;
     const glm::vec3 at = prey->position();
     const float d = flatDistance(at, root);
     switch (mode) {
     case Hunt:
-        target = at;
         timer = 1;
         if (!prey->alive()) mode = Idle;
-        else if (d < 14.f || prey->fleeing()) { mode = Chase; chaseTime = 0; }
+        else if (closeIn(dt, d)) { mode = Chase; chaseTime = 0; lost = 0; }
         break;
     case Chase: {
         chaseTime += dt;
-        target = at + prey->velocity() * glm::clamp(d / 12.f, 0.f, 1.2f);
+        target = at + prey->velocity() * glm::clamp(d / 12.f, 0.f, 1.2f) * leadScale;
         timer = 1;
-        if (!prey->alive() || chaseTime > 30.f) { mode = Idle; huntCooldown = 30; }
-        else if (d < 3.f && chaseTime > .5f) {
+        lost = d > 35.f ? lost + dt : 0.f;    // it is getting away: regroup and try again later
+        if (!prey->alive() || chaseTime > 30.f || lost > 4.f) {
+            mode = Idle;
+            huntCooldown = prey->alive() ? 6.f + 8.f * random() : 30.f;
+            if (log && prey->alive()) printf("[wolf] lost it\n");
+        }
+        else if (d < pounceAt && chaseTime > .5f) {
             mode = Lunge;
             holdTime = 0;
-            // The measured running leap, toward the side the prey is on.
-            const glm::vec3 to = at - root;
-            const float side = glm::degrees(remainderf(atan2f(to.z, to.x) - glm::radians(heading), 6.2831853f));
-            startAction(side > 20.f ? ActionProfile::LeapRight : side < -20.f ? ActionProfile::LeapLeft : ActionProfile::LeapAhead);
+            // Dynamic procedural pounce toward the prey's predicted intercept.
+            startJump(at + prey->velocity() * .25f);
         }
         break;
     }
@@ -78,7 +81,12 @@ void PracticeWolf::hunt(float dt, PracticePrey* p) {
             mode = Hold;
             holdTime = 0;
             action = -1;    // jaws closed on it: the leap ends
-        } else if (action < 0) mode = Chase;
+            jumping = false;
+        } else if (action < 0 && !jumping) {    // missed: back to the chase, a new angle and timing
+            mode = Chase;
+            leadScale = .6f + .8f * random();
+            pounceAt = 2.4f + 1.2f * random();
+        }
         break;
     }
     case Hold:
@@ -100,9 +108,10 @@ void PracticeWolf::hunt(float dt, PracticePrey* p) {
         }
         break;
     default:
-        if (huntCooldown <= 0 && prey->alive() && d < 70.f && mode != Flee) {
+        if (huntCooldown <= 0 && prey->alive() && d < 120.f && mode != Flee) {
             mode = Hunt;
             timer = 1;
+            planHunt();
         }
         break;
     }

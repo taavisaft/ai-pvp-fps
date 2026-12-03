@@ -121,7 +121,9 @@ glm::vec3 QuadrupedGait::neutral(int leg, glm::vec3 root, glm::vec3 forward, glm
     // of the path (fit to the curve clips).
     const float ca = cosf(bend), sa = sinf(bend);
     const glm::vec3 f2(forward.x * ca - forward.z * sa, 0, forward.z * ca + forward.x * sa), r2(-f2.z, 0, f2.x);
-    glm::vec3 p = root + f2 * reach + r2 * (leg % 2 ? width : -width);
+    // At high turning speeds, banking shifts the torso inward relative to the outer paws.
+    const float bankShift = -legLength * sinf(lean) * .25f * glm::clamp((lastSpeed - 1.5f) / 2.f, 0.f, 1.f);
+    glm::vec3 p = root + f2 * reach + r2 * ((leg % 2 ? width : -width) + bankShift);
     p.y = ground(p.x, p.z) + PawPad;
     return p;
 }
@@ -153,19 +155,34 @@ void QuadrupedGait::stepGait(float dt, float speed) {
     // each hind paw landing just before the forepaw on its side.
     static const float sneakPhase[4] = {0.f, .5f, .29f, .79f};
     const float sneak = gait == 0 ? crouchNow : 0.f;
-    for (int i = 0; i < 4; ++i)
-        offsets[i] = wrap01(offsets[i] + blend * remainderf((sneak > .5f ? sneakPhase[i] : g.phase[i]) - offsets[i], 1.f));
+    // Slow walk (wolf clip, 0.5 m/s): long unhurried strides, paws down longer, the hind
+    // paws landing at their own times; it fades into the walk by 1.1 m/s.
+    static const float slowPhase[4] = {0.f, .49f, .14f, .65f};
+    const float t = glm::clamp((speed - .5f) / .6f, 0.f, 1.f);
+    if (dt > 0) speedChange += ((speed - gaitSpeed) / dt - speedChange) * fminf(1.f, dt * 4.f);
+    gaitSpeed = speed;
+    const float steady = 1.f - glm::clamp(fabsf(speedChange) / .8f, 0.f, 1.f);    // starting or stopping: no
+    slowNow = gait == 0 ? (1.f - t * t * (3.f - 2.f * t)) * (1.f - sneak) * steady : 0.f;
+    for (int i = 0; i < 4; ++i) {
+        const float walkPhase = g.phase[i] + remainderf(slowPhase[i] - g.phase[i], 1.f) * slowNow;
+        offsets[i] = wrap01(offsets[i] + blend * remainderf((sneak > .5f ? sneakPhase[i] : walkPhase) - offsets[i], 1.f));
+    }
     for (int k = 0; k < 3; ++k) weight[k] += ((k == gait ? 1.f : 0.f) - weight[k]) * blend;
-    duty += (glm::mix(g.duty, .84f, sneak) - duty) * blend;
-    dutyHind += (glm::mix(g.dutyHind, .82f, sneak) - dutyHind) * blend;
+    duty += (glm::mix(glm::mix(g.duty, .745f, slowNow), .84f, sneak) - duty) * blend;
+    dutyHind += (glm::mix(glm::mix(g.dutyHind, .65f, slowNow), .82f, sneak) - dutyHind) * blend;
     liftFront += (g.lift - liftFront) * blend;
     liftHind += (g.liftHind - liftHind) * blend;
     drop += (g.drop - drop) * blend;
     // Each leg its own measured stance: a gallop's trailing foreleg stays down longest.
+    // Above gallop speeds (sprint), stance shortens and flight lift grows dynamically.
+    const float sprint = fminf(1.f, fmaxf(0.f, (fr - 15.f) / 17.f));
+    const float s3 = sprint * sprint * (3.f - 2.f * sprint);
+    liftFront = liftFront + (.27f - liftFront) * s3;
     for (int i = 0; i < 4; ++i) {
         float share;
         const float measured = profiled([&](const GaitProfile& p) { return p.duty[i]; }, share);
-        dutyLeg[i] = glm::mix(i < 2 ? duty : dutyHind, measured, share * (1.f - sneak));
+        const float baseDuty = glm::mix(i < 2 ? duty : dutyHind, measured, share * (1.f - sneak) * (1.f - slowNow));
+        dutyLeg[i] = glm::mix(baseDuty, .19f, s3 * .85f);
     }
 }
 
@@ -177,17 +194,21 @@ void QuadrupedGait::stepFeet(float dt, const GaitInput& in, glm::vec3 forward, g
         glm::vec3 d = feet[i].pos - neutral(i, in.root, forward, right);
         settled &= feet[i].planted && d.x * d.x + d.z * d.z < .07f * .07f;
     }
-    // Moving: Froude stride. Stopped but feet out of place: shuffle steps.
+    // Moving or turning: Froude stride. Stopped but feet out of place: shuffle steps.
     const float quick = 3.5f * in.urgency;
     const float sneak = gait == 0 ? crouchNow : 0.f;    // sneak: long, slow strides (0.92 m)
-    const float strideNow = glm::mix(strideLength(speed, legLength) * s.strideScale, 1.6f * legLength, sneak);
-    if (speed > .05f) frequency = fmaxf(speed / strideNow, fmaxf(glm::mix(.9f, .2f, sneak), quick));
+    const float omega = glm::radians(in.yawRate);
+    const float paceNow = fabsf(omega) > .6f ? fmaxf(speed, fabsf(omega) * s.bodyHalf) : speed;
+    const float strideNow = glm::mix(glm::mix(strideLength(paceNow, legLength) * s.strideScale, 1.41f * legLength, slowNow),
+                                     1.6f * legLength, sneak);    // slow walk: 0.82 m strides
+    if (speed > .05f || fabsf(omega) > .6f)
+        frequency = fmaxf(paceNow / strideNow, fmaxf(glm::mix(glm::mix(.9f, .5f, slowNow), .2f, sneak), quick));
     else frequency = (settled && in.urgency <= 0) || in.sit > .01f ? 0.f : fmaxf(1.8f, quick);
     stride = wrap01(stride + frequency * dt);
 
     const float reachMax = s.hindLeg[0] + s.hindLeg[1] + s.hindLeg[2];
     // Swing height from the gait table, lower when creeping, shuffling or recovering.
-    const float lift = glm::mix(glm::clamp(speed / 1.2f, .35f, 1.f) * (1.f - .3f * in.crouch), 1.f, sneak)    // sneak: high, deliberate steps
+    const float lift = glm::mix(glm::clamp(paceNow / 1.2f, .35f, 1.f) * (1.f - .3f * in.crouch), 1.f, sneak)    // sneak: high, deliberate steps
                      * (1.f - .4f * in.urgency);
     const glm::vec3 velocity(in.velocity.x + in.shift.x, 0, in.velocity.z + in.shift.z);
     for (int i = 0; i < 4; ++i) {
@@ -199,7 +220,7 @@ void QuadrupedGait::stepFeet(float dt, const GaitInput& in, glm::vec3 forward, g
         phaseNow[i] = phase;
         loadAmount[i] = frequency > 0 ? (phase < duty ? sinf(phase / duty * Pi) : 0.f) : .6f;
         const glm::vec3 off = f.pos - base;
-        const bool home = speed <= .05f && f.planted && off.x * off.x + off.z * off.z < .07f * .07f;
+        const bool home = speed <= .05f && fabsf(omega) <= .6f && f.planted && off.x * off.x + off.z * off.z < .07f * .07f;
         if (frequency <= 0 || phase < duty || home) {
             if (!f.planted) f.pos = f.goal;
             f.planted = true;
@@ -210,7 +231,19 @@ void QuadrupedGait::stepFeet(float dt, const GaitInput& in, glm::vec3 forward, g
         if (f.planted) f.start = f.pos;
         f.planted = false;
         const float toLand = (1.f - t) * (1.f - duty) / frequency;
-        f.goal = place(i, base, velocity * (toLand + .5f * duty / frequency));
+        const float lookAhead = toLand + .5f * duty / frequency;
+        if (fabsf(omega) > .35f) {
+            // Curve the predicted landing arc partially along the turn: keeps paws braced
+            // outside the body while preventing extreme turns from throwing feet off-circle.
+            const float theta = glm::clamp(omega * lookAhead, -1.2f, 1.2f), halfTheta = .35f * theta;
+            const glm::vec3 arcDir = forward * cosf(halfTheta) + right * sinf(halfTheta);
+            const glm::vec3 futureRoot = in.root + arcDir * (speed * lookAhead) + in.shift * lookAhead;
+            const float turnBody = .35f * theta;
+            const glm::vec3 futureFwd = forward * cosf(turnBody) + right * sinf(turnBody);
+            const glm::vec3 futureRight(-futureFwd.z, 0, futureFwd.x);
+            const glm::vec3 futureBase = neutral(i, futureRoot, futureFwd, futureRight);
+            f.goal = place(i, base, futureBase - base);
+        } else f.goal = place(i, base, velocity * lookAhead);
         // Swing path: measured advance and rise where profiled, smoothstep and sine otherwise.
         float share;
         const int row = i;
@@ -253,5 +286,6 @@ void QuadrupedGait::update(float dt, const GaitInput& in) {
     stepHead(dt, in, forward, speed);
     actionHead(in, forward, right);
     stepTail(dt, in, speed);
+    applyJump(dt, in, forward, right);
     applyRest(dt, in, forward, right);
 }

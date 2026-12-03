@@ -22,7 +22,7 @@ const QuadrupedSpecies wolf = {
     12.f, 10.f, wolfGaits, 3,
     {10.f, 3.f, 8.f}, {.08f, .02f}, 40.f, {.14f, .02f},
     {.173f, .41f}, .01f, {.03f, .145f, .038f}, 12.f, {40.f, 0.f},
-    {45.f, 40.f}, {155.f, 149.f}, {1.f, 1.f}, {15.f, 15.f}, 1.21f,
+    {45.f, 40.f}, {155.f, 146.f}, {1.f, 1.f}, {15.f, 15.f}, 1.21f,
     {.05f, .05f}, -10.f, -30.f, -14.f, {.2f, .25f}, wolfRest, wolfRestMoves, wolfActions
 };
 

@@ -386,7 +386,7 @@ int main() {
         predicted.pos = spawn0;
         if(runners.enabled() && !runners.start(offline,spawn0)) runners.stop(offline,dummyPos);
         cam.yaw = gMapId==MAP_LOBBY ? 90.0f : glm::degrees(atan2f(dummyPos.z-spawn0.z,dummyPos.x-spawn0.x));
-        if(gMapId==MAP_LOBBY) { cam.pitch=-8; renderer.setAtmosphere(Renderer::ATMO_CLOUDY_EVENING); }
+        if(gMapId==MAP_LOBBY) { cam.pitch=-8; renderer.setAtmosphere(Renderer::ATMO_OVERCAST); }
     };
     setupOffline();
     if (const char* w = getenv("FPS_WEAPON")) {

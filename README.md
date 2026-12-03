@@ -78,6 +78,8 @@ timing and path in the sit, stand-up, lie-down and get-up clips:
 Angry stance, attacks, idles, eating, hits and deaths: `python3 tools/wolf/action_profiles.py models/textures/wolf/clips.bin > src/wolf_actions.cpp`.
 `./build/wolf_coverage [clips.bin] [name filter] [joints]` runs our wolf through every clip's
 behaviour and prints how far its body is from the clip (good under 5 cm, fair under 9 cm).
+It also checks each leg joint's bend against the range the clips use (`LIMITS=1` lists which
+behaviours break them); the leg IK keeps knees, elbows, wrists and hocks inside those ranges.
 
 Its body is an active ragdoll (`src/quadruped_ragdoll.*`, `src/quadruped_contact.cpp`):
 force-limited motors track the gait pose, legs have hinge limits, and animals bump into
@@ -93,6 +95,12 @@ above the neck shows motor strength (green standing, red fallen, yellow rising).
 
 A second deer (`src/practice_prey.*`) grazes 30-50 m from the spawn on the same gait engine
 and active body, drawn with the skinned deer mesh. It flees the nearer of wolf and player.
+The deer notices threats gradually: nearness, movement (stillness hides), open sight lines
+(trees block), whether it is facing them, and whether it is grazing head-down or scanning.
+Each hunt the wolf picks a tactic from the situation and chance: stalk from behind using
+trees as cover and freezing when the deer looks up, flank wide, lie in ambush ahead of a
+grazing deer, or rush; chase lead and pounce distance vary, and it regroups if the deer gets
+away. Runs differ each time (`FPS_WOLF_SEED=<n>` repeats one).
 About 15 s in, the wolf hunts it: stalk, chase, lunge, bite the nearest reachable part
 (throat, trunk or leg), hold on while the deer drags it, feed after the kill. The deer
 respawns after 25 s. With H, the deer's bar shows health (red while bitten).

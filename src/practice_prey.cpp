@@ -3,6 +3,7 @@
 #include "terrain.h"
 #include "tree_scatter.h"
 #include <cmath>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 
@@ -39,7 +40,11 @@ float PracticePrey::random() {
 // Spawns on the first open spot 30-50 m from `at`, facing back toward it.
 void PracticePrey::reset(const glm::vec3& at) {
     const glm::vec3 from = at;
-    const uint32_t keepSeed = seed;
+    uint32_t keepSeed = seed;
+    if (keepSeed == PracticePrey{}.seed) {    // first spawn: a fresh run each time, unless a seed is set
+        const char* fixed = getenv("FPS_WOLF_SEED");
+        keepSeed ^= fixed ? uint32_t(atoi(fixed)) * 2654435761u : uint32_t(time(nullptr)) * 2654435761u;
+    }
     *this = PracticePrey{};
     seed = keepSeed * 747796405u + 1u;
     spawn = from;
@@ -132,12 +137,30 @@ void PracticePrey::tick(float dt, glm::vec3 threat, bool chased) {
 
     const float danger = flatDistance(threat, root);
     timer -= dt;
-    if (mode != Flee && (chased || danger < 16.f)) mode = Flee;
-    else if (mode == Graze && danger < 32.f) mode = Alert;
-    else if (mode == Alert && danger > 40.f) mode = Graze;
+    // Senses: noticing builds with nearness, the threat's speed and openness, and where the
+    // deer is looking; grazing head-down it sees little but lifts its head now and then.
+    const float threatSpeed = dt > 0 ? flatDistance(threat, lastThreat) / dt : 0.f;
+    lastThreat = threat;
+    scanning = fmaxf(0.f, scanning - dt);
+    if ((scan -= dt) <= 0) { scan = 3.f + 5.f * random(); scanning = 1.2f + random(); }
+    float rate = 0;
+    if (danger < 40.f) {
+        const glm::vec3 to = threat - root, ahead(cosf(glm::radians(heading)), 0, sinf(glm::radians(heading)));
+        const float facing = glm::dot(ahead, glm::normalize(glm::vec3(to.x, 0, to.z) + glm::vec3(1e-4f, 0, 0)));
+        rate = 2.5f * (1.f - danger / 40.f);
+        rate *= threatSpeed > 3.f ? 2.f : threatSpeed > 1.2f ? 1.f : threatSpeed < .2f ? .15f    // stillness hides; movement shows
+              : glm::mix(1.f, .3f, threatHiding);
+        if (!animalClearPath(root, threat, .15f)) rate *= .2f;    // trees in the way
+        rate *= facing > -.3f ? 1.f : .5f;                        // behind it: harder to see
+        rate *= mode == Graze && scanning <= 0 ? .35f : 1.2f;     // head down grazing
+    }
+    noticed = glm::clamp(noticed + (rate - .15f) * dt, 0.f, 1.5f);
+    if (mode != Flee && (chased || noticed >= 1.f || danger < 5.f)) mode = Flee;
+    else if (mode == Graze && noticed > .35f) mode = Alert;
+    else if (mode == Alert && noticed < .15f) mode = Graze;
     if (mode == Flee) {
         calm = danger > 45.f && !chased && bite < 0 ? calm + dt : 0.f;
-        if (calm > 4.f) mode = Graze;
+        if (calm > 4.f) { mode = Graze; noticed = .3f; }
     }
 
     float desired = 0;
@@ -162,6 +185,10 @@ void PracticePrey::tick(float dt, glm::vec3 threat, bool chased) {
             if (!pickGraze()) target = root;
         }
         if (mode == Graze) desired = .3f;
+        if (mode == Alert) {    // stands and turns to face what it has sensed
+            const float want = glm::degrees(atan2f(threat.z - root.z, threat.x - root.x));
+            heading = remainderf(heading + glm::clamp(remainderf(want - heading, 360.f), -90.f * dt, 90.f * dt), 360.f);
+        }
     }
 
     const float distance = flatDistance(target, root);

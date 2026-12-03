@@ -12,7 +12,8 @@ import sys
 POSES = ('Sitting_Breathing_01', 'Lying_Breathing_01', 'SittingSpec_Breathing01',
          'Death_Sitting_F01', 'Death_Lying_R01')    # deaths: their last frame
 MOVES = ('Trans_Stand_to_Sitting', 'Trans_Sitting_to_Stand', 'Trans_Sitting_to_Lying', 'Trans_Lying_to_Sitting',
-         'Hit_Sitting_F01', 'Hit_Lying_R01', 'Death_Sitting_F01', 'Death_Lying_R01')
+         'Hit_Sitting_F01', 'Hit_Lying_R01', 'Death_Sitting_F01', 'Death_Lying_R01',
+         'Trans_Stand_to_Lying', 'Trans_Lying_to_Stand')
 SAMPLES = 9
 
 

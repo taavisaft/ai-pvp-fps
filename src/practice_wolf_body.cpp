@@ -33,13 +33,17 @@ void PracticeWolf::settle(float dt, float& desired) {
     }
     const bool resting = mode == Rest;
     const float up = mode == Flee || (mode >= Hunt && mode <= Feed) ? 2.5f : 1.f;
-    const float lieGoal = resting && lieDown && sit > .97f ? 1.f : 0.f;
-    // Clip durations: sitting down or up 1.57 s, lying down or back to sitting 2.17 s.
-    lie = lieGoal > lie ? fminf(lieGoal, lie + dt / 2.17f) : fmaxf(lieGoal, lie - dt * up / 2.17f);
+    const float lieGoal = resting && lieDown ? 1.f : 0.f;
+    // Direct stand <-> lie folds smoothly without sitting upright first unless perched.
+    lie = lieGoal > lie ? fminf(lieGoal, lie + dt / 2.0f) : fmaxf(lieGoal, lie - dt * up / 2.0f);
     const float upGoal = resting && perch && sit > .97f ? 1.f : 0.f;
     upright = upGoal > upright ? fminf(1.f, upright + dt) : fmaxf(0.f, upright - dt * up);
     const float sitGoal = resting || lie > .02f || upright > .02f ? 1.f : 0.f;
-    sit = sitGoal > sit ? fminf(sitGoal, sit + dt / 1.57f) : fmaxf(sitGoal, sit - dt * up / 1.57f);
+    sit = sitGoal > sit ? fminf(sitGoal, sit + dt / 1.8f) : fmaxf(sitGoal, sit - dt * up / 1.8f);
+    if (lieDown) {    // the clips' direct stand <-> lie: down in 1.87 s, up in 2.3 s, sit and lie together
+        sit = lie = lieGoal > lie ? fminf(1.f, lie + dt / 1.87f) : fmaxf(0.f, lie - dt * up / 2.3f);
+        upright = 0;
+    }
     if (resting || sit > .05f) desired = 0;
     float worst = 0;
     for (float& h : hurt) { h = fmaxf(0.f, h - dt / 120.f); worst = fmaxf(worst, h); }
@@ -97,7 +101,7 @@ PracticeBulletTarget PracticeWolf::bulletTarget() {
 void PracticeWolf::express(float dt) {
     clock = fmodf(clock + dt, 600.f);
     const bool down = body.state != QuadrupedBody::Standing;
-    float jawGoal = mode == Lunge ? 1.f : mode == Hold ? .3f
+    float jawGoal = mode == Lunge || jumping ? 1.f : mode == Hold ? .3f
                   : mode == Feed ? .35f + .25f * sinf(clock * 9.f) : speed > 4.f ? .3f : 0.f;
     if (action >= 0 && action < ActionProfile::Glance) jawGoal = .9f;    // strikes and leaps: jaws wide
     else if (mode == Threat) jawGoal = .15f;    // snarl

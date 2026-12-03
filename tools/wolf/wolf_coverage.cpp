@@ -120,7 +120,7 @@ struct Scene {
         d.yawRate = looping ? meanYaw : yawRate[i];
         const std::string& s = clip.name;
         if (has(s, "Loco_") || has(s, "Trans_Stand_to_") || has(s, "Turn")) d.behaviour = "gait";
-        if (has(s, "Sneak")) { d.in.crouch = 1; d.behaviour = "gait, crouched"; }
+        if (has(s, "Sneak")) { d.in.crouch = has(s, "Trans_") ? t : 1.f; d.behaviour = "gait, crouched"; }    // a start eases in
         auto ramp = [&](float a, float b) { return a + (b - a) * t; };
         if (has(s, "Sitting") || has(s, "SittingSpec")) { d.in.sit = 1; d.behaviour = "sit"; }
         if (has(s, "Lying")) { d.in.sit = d.in.lie = 1; d.behaviour = "lie"; }
@@ -128,8 +128,8 @@ struct Scene {
         if (has(s, "Trans_Sitting_to_Stand")) d.in.sit = ramp(1, 0);
         if (has(s, "Trans_Sitting_to_Lying")) d.in.lie = ramp(0, 1);
         if (has(s, "Trans_Lying_to_Sitting")) d.in.lie = ramp(1, 0);
-        if (has(s, "Trans_Stand_to_Lying")) { d.in.sit = fminf(1.f, t / .45f); d.in.lie = fmaxf(0.f, (t - .45f) / .55f); }
-        if (has(s, "Trans_Lying_to_Stand")) { d.in.lie = fmaxf(0.f, 1.f - t / .55f); d.in.sit = fminf(1.f, (1.f - t) / .45f); }
+        if (has(s, "Trans_Stand_to_Lying")) { d.in.sit = d.in.lie = t; d.in.lieDirect = true; }
+        if (has(s, "Trans_Lying_to_Stand")) { d.in.sit = d.in.lie = 1.f - t; d.in.lieDirect = true; }
         if (has(s, "Trans_") && (has(s, "Sitting") || has(s, "Lying"))) d.behaviour = "rest transition";
         if (has(s, "SittingSpec")) { d.in.sitUp = 1; d.behaviour = "sit up"; }
         if (has(s, "Stand_Idle_01")) { d.in.action = ActionProfile::Glance; d.behaviour = "idle glance"; }
@@ -151,10 +151,12 @@ struct Scene {
                                                                         : ActionProfile::LeapAhead;
             d.behaviour = "running attack";
         }
-        if (has(s, "Trans_Stand_to_Run")) { d.in.action = ActionProfile::StartRun; d.behaviour = "burst start"; }
-        if (has(s, "Trans_Stand_to_Sprint")) { d.in.action = ActionProfile::StartSprint; d.behaviour = "burst start"; }
+        const bool take2 = has(s, "_3f");
+        if (has(s, "Trans_Stand_to_Run")) { d.in.action = take2 ? ActionProfile::StartRun2 : ActionProfile::StartRun; d.behaviour = "burst start"; }
+        if (has(s, "Trans_Stand_to_Sprint")) { d.in.action = take2 ? ActionProfile::StartSprint2 : ActionProfile::StartSprint; d.behaviour = "burst start"; }
+        if (has(s, "Trans_Stand_to_Sneak")) { d.in.action = ActionProfile::StartSneak; d.in.crouch = 1; d.behaviour = "stalk start"; }
         if (has(s, "Run_Turn180") || has(s, "Attack_Run_01_Turn")) { d.in.action = ActionProfile::TurnAbout; d.behaviour = "turn about"; }
-        d.in.actionTime = has(s, "DeathPose") ? 1.f : t;    // the held final pose
+        d.in.actionTime = has(s, "DeathPose") && clip.frames <= 2 ? 1.f : t;    // the held final pose (one 'pose' clip holds a whole fall)
         if (has(s, "Hit_Sitting") || has(s, "Hit_Lying") || has(s, "Death_Sitting") || has(s, "Death_Lying")) {
             d.in.sit = 1;
             d.in.lie = has(s, "Lying") ? 1.f : 0.f;
@@ -172,6 +174,33 @@ struct Scene {
 struct Result { float plan, body; };
 
 bool detail = false;
+
+// Joint limits check: each leg joint's signed bend (180 = straight; the side of the
+// bend measured against the line across the hips or shoulders), against the range
+// the clips use. Counts frames outside it, for the plan and the body.
+struct Limit { const char* name; float lo, hi; };
+const Limit limits[4] = {{"front elbow", 199, 312}, {"front wrist", 84, 225}, {"hind stifle", 30, 146}, {"hind hock", 214, 334}};    // every clip, 0.5..99.5%
+long outside[2][4] = {}, frames[2] = {};
+float worst[2][4][2] = {{{999, -999}, {999, -999}, {999, -999}, {999, -999}}, {{999, -999}, {999, -999}, {999, -999}, {999, -999}}};
+float bend(glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 side) {
+    const glm::vec3 u = glm::normalize(a - b), v = glm::normalize(c - b);
+    const float angle = glm::degrees(acosf(glm::clamp(glm::dot(u, v), -1.f, 1.f)));
+    return glm::dot(glm::cross(u, v), side) >= 0 ? angle : 360.f - angle;
+}
+void checkLimits(const glm::vec3* j, int which) {
+    ++frames[which];
+    for (int leg = 0; leg < 4; ++leg) {
+        const int b = J::FrontLeft + 4 * leg, o = J::FrontLeft + 4 * (leg ^ 1);
+        const glm::vec3 side = glm::normalize(leg % 2 ? j[b] - j[o] : j[o] - j[b]);
+        for (int k = 0; k < 2; ++k) {
+            const int which2 = (leg >= 2) * 2 + k;
+            const float a = bend(j[b + k], j[b + k + 1], j[b + k + 2], side);
+            worst[which][which2][0] = fminf(worst[which][which2][0], a);
+            worst[which][which2][1] = fmaxf(worst[which][which2][1], a);
+            if (a < limits[which2].lo - 3 || a > limits[which2].hi + 3) ++outside[which][which2];
+        }
+    }
+}
 
 Result run(const Scene& scene) {
     QuadrupedGait g;
@@ -207,6 +236,8 @@ Result run(const Scene& scene) {
         const float t = frames > 1 ? float(i) / (frames - 1) : 0.f;
         for (; clock < i / 30.f; clock += Dt) step(scene.at(t));
         plan[i] = local(g.joints.data());
+        checkLimits(g.joints.data(), 0);
+        checkLimits(b.p.data(), 1);
         body[i] = local(b.p.data());
     }
     std::vector<Shape> ref(frames);
@@ -257,7 +288,20 @@ int main(int argc, char** argv) {
     for (const Clip& c : clips) {
         if (!has(c.name, filter) || c.frames < 2) continue;
         const Scene scene(c);
+        long before[2][4];
+        for (int w = 0; w < 2; ++w) for (int k = 0; k < 4; ++k) before[w][k] = outside[w][k];
+        const long framesBefore = frames[0];
         const Result r = run(scene);
+        if (getenv("LIMITS")) {    // which clips' behaviours break joint ranges
+            const float n = 2.f * fmaxf(1.f, float(frames[0] - framesBefore));
+            bool any = false;
+            for (int w = 0; w < 2; ++w) for (int k = 0; k < 4; ++k) any |= outside[w][k] - before[w][k] > n * .05f;
+            if (any) {
+                printf("  LIMITS %-28s", c.name.c_str());
+                for (int w = 0; w < 2; ++w) for (int k = 0; k < 4; ++k) printf(" %s%.0f", k == 0 ? (w ? "| body " : "plan ") : "/", 100.f * (outside[w][k] - before[w][k]) / n);
+                printf("   (elbow/wrist/stifle/hock %%)\n");
+            }
+        }
         const char* behaviour = scene.at(.5f).behaviour;
         const bool missing = !strncmp(behaviour, "none", 4);
         const int grade = missing ? 3 : r.body < .05f ? 0 : r.body < .09f ? 1 : 2;
@@ -266,5 +310,9 @@ int main(int argc, char** argv) {
         printf("%-30s %-18s %8.1f %8.1f  %s\n", c.name.c_str(), behaviour, r.plan * 100, r.body * 100, names[grade]);
     }
     printf("\ngood (<5 cm) %d, fair (<9 cm) %d, poor %d, missing behaviour %d\n", counts[0], counts[1], counts[2], counts[3]);
+    for (int w = 0; w < 2; ++w)
+        for (int k = 0; k < 4; ++k)
+            printf("%s %-12s clips %3.0f..%-3.0f  ours %4.0f..%-4.0f  outside %.1f%% of leg-frames\n", w ? "body" : "plan", limits[k].name,
+                   limits[k].lo, limits[k].hi, worst[w][k][0], worst[w][k][1], 100.f * outside[w][k] / fmaxf(1.f, 2.f * frames[w]));
     return 0;
 }

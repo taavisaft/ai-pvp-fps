@@ -140,3 +140,81 @@ void QuadrupedGait::actionHead(const GaitInput& in, glm::vec3 forward, glm::vec3
     joints[Muzzle] = own[1];
     joints[NeckMid] = (base + own[0]) * .5f + up * .012f;
 }
+
+// Clip-free procedural jump / pounce: coiled gather -> hind-drive launch pitch ->
+// ballistic flight with forelimb reach and hind tuck -> forepaw-first landing.
+void QuadrupedGait::applyJump(float, const GaitInput& in, glm::vec3 forward, glm::vec3 right) {
+    if (in.jump <= 0.f) return;
+    constexpr float Pi = 3.14159265f;
+    const QuadrupedSpecies& s = *species;
+    const glm::vec3 up(0, 1, 0);
+    const float t = glm::clamp(in.jump, 0.f, 1.f);
+    const float w = smooth(0.f, .08f, t) * (1.f - smooth(.92f, 1.f, t));
+    if (w <= 0.f) return;
+    const float u = glm::clamp((t - .22f) / .62f, 0.f, 1.f);
+    const float air = in.jumpHeight > 0.f ? 4.f * u * (1.f - u) * in.jumpHeight
+                                          : fmaxf(0.f, in.root.y - ground(in.root.x, in.root.z));
+    const float gather = sinf(glm::clamp(t / .26f, 0.f, 1.f) * Pi);
+    const float launch = sinf(glm::clamp((t - .18f) / .34f, 0.f, 1.f) * Pi);
+    const float flight = smooth(.22f, .36f, t) * (1.f - smooth(.74f, .88f, t));
+    const float land = sinf(glm::clamp((t - .78f) / .22f, 0.f, 1.f) * Pi);
+    burst = fmaxf(burst, smooth(.15f, .32f, t) * (1.f - smooth(.86f, 1.f, t)));
+
+    const glm::vec3 chestOff = up * (w * (air - .16f * gather + .12f * launch - .11f * land))
+                             + forward * (w * (.05f * flight - .04f * gather));
+    const glm::vec3 pelvisOff = up * (w * (air - .20f * gather - .06f * launch + .06f * flight * smooth(.4f, .75f, t) - .06f * land))
+                              + forward * (w * (-.05f * flight + .03f * gather));
+    for (int j : {int(Chest), int(ScapulaLeft), int(ScapulaRight), int(FrontLeft), int(FrontRight), int(NeckBase)})
+        joints[j] += chestOff;
+    for (int j : {int(Pelvis), int(HindLeft), int(HindRight)})
+        joints[j] += pelvisOff;
+    joints[SpineA] += glm::mix(pelvisOff, chestOff, s.spineAt[0]) - up * (.02f * flight * w);
+    joints[SpineB] += glm::mix(pelvisOff, chestOff, s.spineAt[1]) - up * (.02f * flight * w);
+
+    const float prevShape = legShape;
+    legShape = 0.f;
+    for (int i = 0; i < 4; ++i) {
+        const bool hind = i >= 2;
+        const float side = (i % 2 ? 1.f : -1.f) * glm::mix(s.trackWidth[hind], .09f, w);
+        glm::vec3 target = feet[i].pos;
+        if (!hind) {
+            const float reachF = s.bodyHalf + .36f * flight - .05f * gather;
+            target = glm::vec3(in.root.x, 0, in.root.z) + forward * reachF + right * side;
+            const float g = ground(target.x, target.z) + PawPad;
+            target.y = g + fmaxf(0.f, air + .16f * launch - .04f * smooth(.55f, .82f, t) - .02f * (1.f - flight));
+            if (in.hasAim && flight > .05f) {
+                const glm::vec3 claw = in.aim + right * (i % 2 ? .07f : -.07f) - up * .08f;
+                target = glm::mix(target, claw, .28f * flight);
+                target.y = fmaxf(target.y, ground(target.x, target.z) + PawPad);
+            }
+            feet[i].planted = t < .22f || t > .80f;
+        } else {
+            const float tuckH = smooth(.45f, .82f, t);
+            const float reachF = -s.bodyHalf - .12f * launch - .20f * launch * (1.f - tuckH) + .24f * tuckH * flight;
+            target = glm::vec3(in.root.x, 0, in.root.z) + forward * reachF + right * side;
+            const float g = ground(target.x, target.z) + PawPad;
+            const float lift = smooth(.30f, .44f, t) * (1.f - smooth(.80f, .90f, t));
+            target.y = g + fmaxf(0.f, (air + .12f * flight) * lift);
+            feet[i].planted = t < .32f || t > .86f;
+        }
+        feet[i].pos = feet[i].goal = glm::mix(feet[i].pos, target, w);
+        solveLeg(i, forward, flight, feet[i].planted ? .8f : 0.f);
+    }
+    legShape = prevShape;
+
+    // Stabilize head and reach toward bite aim / landing trajectory.
+    const glm::vec3 base = joints[NeckBase];
+    const glm::vec3 lookAt = in.hasAim ? in.aim : in.hasGaze ? in.gaze : base + forward * 1.2f + up * (.15f * launch - .18f * land);
+    glm::vec3 d = lookAt - base;
+    const float len = glm::length(d);
+    if (len > 1e-4f) {
+        d /= len;
+        const glm::vec3 headWant = base + glm::normalize(d + up * (.12f * (1.f - flight))) * s.neck;
+        const glm::vec3 muzzleWant = headWant + d * (s.head + s.muzzle);
+        const float aimW = w * (.5f + .45f * fmaxf(flight, launch));
+        joints[Head] = glm::mix(joints[Head] + chestOff, headWant, aimW);
+        joints[Muzzle] = glm::mix(joints[Muzzle] + chestOff, muzzleWant, aimW);
+        joints[NeckMid] = (base + joints[Head]) * .5f + up * .012f;
+    }
+    for (int k = 0; k < 4; ++k) joints[Tail + k] += pelvisOff + up * (.03f * k * flight * w);
+}

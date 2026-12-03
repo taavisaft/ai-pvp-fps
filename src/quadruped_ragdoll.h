@@ -54,6 +54,8 @@ private:
     void solveSelf();    // legs stay out of the body's own trunk
     std::array<glm::vec3, N> lastPose{};
     glm::vec3 capture(const std::array<glm::vec3, N>& at, glm::vec3 velocity) const;
+    glm::vec3 lastPlanned{0};
+    bool hasPlanned = false;
     glm::vec2 offset{0};
     float unsteady = 0;
     GroundFn ground = nullptr;

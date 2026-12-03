@@ -58,10 +58,11 @@ void QuadrupedGait::stepBody(float dt, const GaitInput& in, glm::vec3 forward, g
 
     const float yawRate = glm::radians(in.yawRate);
     const float follow = dt > 0 ? fminf(1.f, dt * 6.f) : 1.f;
-    // Turns (wolf curve clips): lean grows with turn rate at any speed (walk 10, sprint
-    // 33 degrees); the spine bends hard at a walk and stays straight at a gallop.
-    lean += (glm::clamp(yawRate * .077f * smooth(0.f, 1.f, speed), -.6f, .6f) - lean) * follow;
-    const float bendRate = .21f * (1.f - smooth(1.2f, 4.f, speed));
+    // Turns: lean grows with turn rate (faster speeds bank further); spine bends
+    // gently into slow turns and straightens at speed, with extra bend while stalking.
+    const float bank = yawRate * .077f * smooth(0.f, 1.f, speed);
+    lean += (glm::clamp(bank, -.6f, .6f) - lean) * follow;
+    const float bendRate = glm::mix(.16f, .28f, crouchNow) * (1.f - smooth(1.2f, 4.f, speed));
     const float lookBend = .25f * lookYaw * (1.f - smooth(.5f, 3.f, speed));    // shoulders follow the head
     bend += (glm::clamp(yawRate * bendRate + lookBend, -.45f, .45f) - bend) * follow;
     const float half = s.bodyHalf * (1.f + .12f * gallop * cosf(stride * 2.f * Pi));
@@ -124,8 +125,10 @@ void QuadrupedGait::stepHead(float dt, const GaitInput& in, glm::vec3 forward, f
     // Gaze: the head turns at a limited rate and eases in and out. Wider while
     // standing; a target behind stays on the side the head already turned to,
     // so it cannot flip across the back.
-    // With nothing to watch, the head leads into a turn (curve clips: 35 degrees at 104 deg/s).
-    float wantYaw = glm::clamp(glm::radians(in.yawRate) * .33f, -.7f, .7f), wantPitch = lookPitch;
+    // With nothing to watch, the head leads into a turn (more strongly when creeping/turning tightly).
+    const float omega = glm::radians(in.yawRate);
+    const float leadGain = glm::mix(.33f, .75f, crouchNow * (1.f - smooth(.4f, 1.5f, speed)));
+    float wantYaw = glm::clamp(omega * leadGain, -.7f, .7f), wantPitch = lookPitch;
     if (in.hasGaze) {
         glm::vec3 to = in.gaze - joints[NeckBase];
         float flat = glm::length(glm::vec2(to.x, to.z));
@@ -149,6 +152,7 @@ void QuadrupedGait::stepHead(float dt, const GaitInput& in, glm::vec3 forward, f
     float neckPitch = glm::mix(s.neckPitch[0], s.neckPitch[1], smooth(.05f, 1.2f, fr));
     neckPitch = glm::mix(neckPitch, s.neckPitch[2], smooth(2.5f, 8.f, fr));
     neckPitch += 22.f * still;    // standing: head carried higher (stand clips)
+    neckPitch -= 25.f * slowNow;    // slow walk: head carried low (slow walk clip)
     neckPitch = fminf(neckPitch + 40.f * in.alert, 78.f) - 14.f * in.crouch - 22.f * in.fear;
     neckPitch = glm::mix(neckPitch, -62.f, in.sniff);
     const float pitch = glm::radians(neckPitch);
@@ -156,8 +160,10 @@ void QuadrupedGait::stepHead(float dt, const GaitInput& in, glm::vec3 forward, f
     // lower half points 12% of the way round, the upper half 57%, the head the rest.
     const glm::vec3 lower = (turn(forward, yaw * .12f) * cosf(pitch) + up * sinf(pitch)) * (.5f * s.neck);
     const glm::vec3 upper = (turn(forward, yaw * .57f) * cosf(pitch) + up * sinf(pitch)) * (.5f * s.neck);
+    // Filter head height relative to the root so stride bob does not reach the eyes,
+    // without lagging XZ behind turns.
     glm::vec3 rel = joints[NeckBase] + lower + upper - in.root;
-    headRel = dt > 0 ? headRel + (rel - headRel) * (1.f - expf(-dt * 14.f)) : rel;
+    headRel = dt > 0 ? glm::vec3(rel.x, headRel.y + (rel.y - headRel.y) * (1.f - expf(-dt * 14.f)), rel.z) : rel;
     const glm::vec3 reach = in.root + headRel - joints[NeckBase];
     joints[Head] = joints[NeckBase] + glm::normalize(reach) * glm::length(lower + upper);
     joints[Head].y += .5f * trunkMotion(GaitProfile::HeadBob);    // measured head bob; half already arrives through the trunk

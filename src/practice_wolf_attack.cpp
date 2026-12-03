@@ -18,17 +18,21 @@ void PracticeWolf::stateInput(GaitInput& in) const {
     in.action = action;
     in.actionTime = actionTime;
     in.actionMirror = actionMirror;
-    in.hasAim = action >= 0 && prey && mode == Lunge;    // leaps bite at the nearest part
+    in.jump = jumping ? jumpTime : 0.f;
+    in.jumpHeight = jumpHeight;
+    in.hasAim = (action >= 0 || jumping) && prey && mode == Lunge;    // leaps bite at the nearest part
     if (in.hasAim) in.aim = prey->nearestPart(body.p[QuadrupedGait::Muzzle]);
     in.sit = sit;
     in.lie = lie;
     in.sitUp = upright;
+    in.lieDirect = lieDown;
     in.restHit = restHit;
     in.restHitTime = restHitTime;
     for (int i = 0; i < 4; ++i) in.hurt[i] = hurt[i];
 }
 
 void PracticeWolf::startAction(int kind) {
+    jumping = false;
     action = kind;
     actionTime = 0;
     actionStart = root;
@@ -38,7 +42,8 @@ void PracticeWolf::startAction(int kind) {
     if (kind >= A::LeapAhead && kind <= A::LeapRight && prey) homeIn(true);
     static const char* names[A::KindCount] = {"angry", "low strike", "high strike", "leap", "leap left", "leap right",
                                               "glance", "scent", "eat", "hit (left)", "hit (right)", "dying", "dying",
-                                              "burst start", "burst start", "turn about"};
+                                              "burst start", "burst start", "turn about", "burst start", "burst start",
+                                              "stalk start"};
     if (log) printf("[wolf] %s\n", names[kind]);
 }
 
@@ -54,6 +59,18 @@ void PracticeWolf::homeIn(bool start) {
     const float reach = glm::clamp((flatDistance(there, actionStart) - muzzle - .45f) / fmaxf(travel, .1f), .5f, 2.5f);
     actionHeading = start ? want : actionHeading + glm::clamp(remainderf(want - actionHeading, 360.f), -2.f, 2.f);
     actionReach = start ? reach : actionReach + (reach - actionReach) * .1f;
+}
+
+void PracticeWolf::startJump(glm::vec3 to) {
+    action = -1;
+    jumping = true;
+    jumpTime = 0;
+    jumpStart = root;
+    jumpEnd = onGround(to);
+    const float dist = glm::clamp(flatDistance(jumpStart, jumpEnd), 1.f, 4.5f);
+    jumpDuration = .52f + .05f * dist;
+    jumpHeight = glm::clamp(.32f + .10f * dist, .40f, .78f);
+    if (log) printf("[wolf] dynamic pounce %.1f m\n", dist);
 }
 
 // Threat: the angry stance facing the player, guarding a kill or warning them off;
@@ -90,17 +107,51 @@ void PracticeWolf::attack(float dt, const Player& player) {
     // From a standstill into a fast mode: the measured burst start. At speed with the
     // target behind: the measured turn about (mirrored for a left turn).
     const bool fast = mode == Chase || mode == Flee || mode == Run;
-    if (fast && action < 0 && sit < .01f && body.state == QuadrupedBody::Standing) {
+    if (fast && action < 0 && !jumping && sit < .01f && body.state == QuadrupedBody::Standing) {
         const float behind = remainderf(glm::degrees(atan2f(target.z - root.z, target.x - root.x)) - heading, 360.f);
-        if (speed < .5f) startAction(mode == Chase ? A::StartSprint : A::StartRun);
+        if (speed < .5f) {    // either of the clips' two takes
+            const bool other = random() < .5f;
+            // (the sprint's other take ends at 15.6 m/s, past the chase's pace: not used)
+            startAction(mode == Chase ? A::StartSprint : (other ? A::StartRun2 : A::StartRun));
+        }
         else if (speed > 5.f && fabsf(behind) > 140.f) {
             startAction(A::TurnAbout);
             actionMirror = behind < 0;
         }
     }
+    if (mode != Stalk) crept = false;
+    else if (!crept && action < 0 && speed < .1f && sit < .01f && body.state == QuadrupedBody::Standing) {
+        startAction(A::StartSneak);    // the measured first creeping step, once per stalk
+        crept = true;
+    }
     const bool striking = action == A::StrikeLow || action == A::StrikeHigh;
     angry = approach(angry, mode == Threat || striking ? 1.f : 0.f, dt * 2.f);    // stance in 0.5 s
     actionVelocity = glm::vec3(0);
+    if (jumping) {
+        jumpTime += dt / jumpDuration;
+        if (jumpTime >= 1.f) {
+            jumping = false;
+            if (mode == Lunge) mode = Chase;
+            return;
+        }
+        if (prey && prey->alive() && jumpTime < .32f) {
+            const float left = (.65f - jumpTime) * jumpDuration;
+            jumpEnd = onGround(prey->position() + prey->velocity() * left);
+        }
+        const float t = glm::clamp((jumpTime - .18f) / .68f, 0.f, 1.f);
+        const float u = t * t * (3.f - 2.f * t);
+        const glm::vec3 next = onGround(glm::mix(jumpStart, jumpEnd, u));
+        if (!animalClearPath(root, next, Footprint)) { jumping = false; return; }
+        actionVelocity = dt > 0 ? glm::vec3(next.x - root.x, 0, next.z - root.z) / dt : glm::vec3(0);
+        speed = glm::length(actionVelocity);
+        root = next;
+        const glm::vec3 dir = jumpEnd - jumpStart;
+        if (dir.x * dir.x + dir.z * dir.z > 1e-4f) {
+            const float want = glm::degrees(atan2f(dir.z, dir.x));
+            heading = remainderf(heading + glm::clamp(remainderf(want - heading, 360.f), -360.f * dt, 360.f * dt), 360.f);
+        }
+        return;
+    }
     if (action < 0) return;
     const QuadrupedSpecies& s = wolfSpecies();
     actionTime += dt / s.actions[action].duration;
@@ -109,7 +160,13 @@ void PracticeWolf::attack(float dt, const Player& player) {
         body.kill(.35f);     // collapsed: lies as it fell
         return;
     }
+    const glm::vec3 centre = body.centre();
+    const float bodySpeed = dt > 0 ? glm::length(glm::vec2(centre.x - lastCentre.x, centre.z - lastCentre.z)) / dt : 0.f;
+    lastCentre = centre;
     if (actionTime >= 1.f) {
+        // A burst start hands on the pace the body really reached, so plan and body agree.
+        if (action == A::StartRun || action == A::StartSprint || action == A::StartRun2 || action == A::StartSprint2)
+            speed = bodySpeed;
         action = -1;
         if (striking) {    // struck: now get away
             mode = Flee;

@@ -104,7 +104,7 @@ struct PracticeWolfTest {
         Player far;
         far.pos = gMapSpawns[0] + glm::vec3(0, 0, -40);
         auto tick = [&] {
-            if (treadmill <= 0) { wolf.mode = PracticeWolf::Idle; wolf.timer = 99; }
+            if (treadmill <= 0) { wolf.mode = PracticeWolf::Watch; wolf.timer = 99; }    // no idle glances mid-shove
             wolf.tick(dt, far);
         };
         for (int i = 0; i < 120; ++i) tick();
@@ -337,6 +337,7 @@ struct PracticeWolfTest {
 };
 
 int main() {
+    setenv("FPS_WOLF_SEED", "1", 0);    // repeatable animals (an outside seed wins)
     {
         Rig rig;
         float worst = rig.run(3.f, 4.f);

@@ -184,6 +184,7 @@ struct PracticeWolfTest {
 };
 
 int main() {
+    setenv("FPS_WOLF_SEED", "1", 0);    // repeatable animals (an outside seed wins)
     lookBack();
     const QuadrupedSpecies& s = wolfSpecies();
     CHECK(fabsf(QuadrupedGait::legPhase(.8f, .5f) - .3f) < 1e-5f);
@@ -235,6 +236,53 @@ int main() {
         if (f.planted) CHECK(fabsf(f.pos.y - slope(f.pos.x, f.pos.z) - .025f) < 1e-3f);
 
     referenceClips();
+    // Clip-free procedural pounce and direct stand-to-lie.
+    {
+        QuadrupedGait jg;
+        jg.reset(s, glm::vec3(0), 0, flat);
+        float peakChest = 0, minPawAir = 999, boneErr = 0;
+        for (int f = 1; f <= 60; ++f) {
+            const float t = f / 60.f;
+            GaitInput in;
+            in.root = {t * 3.f, 0, 0};
+            in.velocity = {3.f, 0, 0};
+            in.jump = t;
+            in.jumpHeight = .65f;
+            jg.update(dt, in);
+            CHECK(finite(jg));
+            peakChest = fmaxf(peakChest, jg.joints[QuadrupedGait::Chest].y);
+            if (f == 32) {
+                for (int l = 0; l < 4; ++l) {
+                    CHECK(!jg.feet[l].planted);
+                    minPawAir = fminf(minPawAir, jg.feet[l].pos.y);
+                }
+            }
+            for (int l = 0; l < 4; ++l) {
+                const float* len = l < 2 ? s.frontLeg : s.hindLeg;
+                const glm::vec3* p = jg.joints.data() + QuadrupedGait::FrontLeft + 4 * l;
+                for (int k = 0; k < 3; ++k) boneErr = fmaxf(boneErr, fabsf(glm::length(p[k + 1] - p[k]) - len[k]));
+            }
+        }
+        std::printf("dynamic pounce: peak chest %.2f m, apex min paw %.2f m, bone err %.5f m\n", peakChest, minPawAir, boneErr);
+        CHECK(peakChest > .95f);
+        CHECK(minPawAir > .35f);
+        CHECK(boneErr < 2e-3f);
+
+        QuadrupedGait lg;
+        lg.reset(s, glm::vec3(0), 0, flat);
+        float midChest = 0, midPelvis = 0;
+        for (int f = 1; f <= 40; ++f) {
+            GaitInput in;
+            in.sit = in.lie = f / 40.f;
+            lg.update(dt, in);
+            if (f == 20) {
+                midChest = lg.joints[QuadrupedGait::Chest].y;
+                midPelvis = lg.joints[QuadrupedGait::Pelvis].y;
+            }
+        }
+        std::printf("direct stand->lie mid: chest %.2f m, pelvis %.2f m\n", midChest, midPelvis);
+        CHECK(midChest < midPelvis);    // sphinx fold: forequarters drop first
+    }
     PracticeWolfTest::verify();
     if (failures) std::fprintf(stderr, "%d failures\n", failures);
     return failures ? 1 : 0;

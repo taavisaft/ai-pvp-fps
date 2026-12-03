@@ -34,7 +34,8 @@ struct RestMove {
 // heights, the muzzle from the body centre, each paw's reach, lift and side, and body roll.
 struct ActionProfile {
     enum Kind { Angry, StrikeLow, StrikeHigh, LeapAhead, LeapLeft, LeapRight, Glance, Scent, Eat,
-                HitLeft, HitRight, DieLeft, DieRight, StartRun, StartSprint, TurnAbout, KindCount };
+                HitLeft, HitRight, DieLeft, DieRight, StartRun, StartSprint, TurnAbout,
+                StartRun2, StartSprint2, StartSneak, KindCount };    // 2: the clips' other take
     enum Channel { Forward, Side, Turn, ChestY, PelvisY, MuzzleF, MuzzleU, MuzzleS, PawF, PawU,
                    Roll = 16, PawS, Leg = 21, ChannelCount = 45 };    // PawS + leg: sideways, + = right;
                    // Leg + 6 * leg: elbow / knee (forward, up, right), then wrist / hock
@@ -104,6 +105,7 @@ struct GaitInput {
     bool hasGaze = false;
     float sit = 0, lie = 0;  // 0..1 toward the species' rest poses (lie goes by way of sit)
     float sitUp = 0;         // 0..1 a sit rises onto the haunches, forepaws up
+    bool lieDirect = false;  // lie down from standing (and up again) in one move, sit and lie together
     int restHit = -1;        // while sitting or lying: 0 flinch, 1 die (the measured move), or -1
     float restHitTime = 0;   // 0..1 through it
     float hurt[4] = {};      // 0..1 per leg (FL, FR, HL, HR): the animal limps off it
@@ -113,6 +115,8 @@ struct GaitInput {
     bool actionMirror = false;    // left for right (the measured turn is to the right)
     bool hasAim = false;     // attacks bend the neck toward this (a bite point)
     glm::vec3 aim{0};
+    float jump = 0;          // 0 = none, 0..1 = procedural jump/pounce (gather -> launch -> flight -> land)
+    float jumpHeight = 0;    // peak arc height above ground, metres
 };
 
 using GroundFn = float (*)(float x, float z);
@@ -165,6 +169,7 @@ private:
     void actionTrunk(const GaitInput& in, glm::vec3 forward);
     void actionFeet(const GaitInput& in, glm::vec3 forward, glm::vec3 right);
     void actionHead(const GaitInput& in, glm::vec3 forward, glm::vec3 right);
+    void applyJump(float dt, const GaitInput& in, glm::vec3 forward, glm::vec3 right);
 
     GroundFn ground = nullptr;
     BlockedFn blocked = nullptr;
@@ -177,7 +182,8 @@ private:
     std::array<float, 4> swingAmount{}, loadAmount{}, phaseNow{}, tuck{};    // tuck: hurt paw held up
     glm::vec3 legBend[4]{}, legAnkle[4]{};    // an action's measured knee and ankle targets
     float legShape = 0;                       // how much the legs follow them
-    float breathClock = 0, restClock = 0, lastSit = 0, lastLie = 0, angryNow = 0, still = 1, crouchNow = 0;    // still: standing, not walking
+    float breathClock = 0, restClock = 0, lastSit = 0, lastLie = 0, angryNow = 0, still = 1, crouchNow = 0, slowNow = 0;    // slow: share of the slow walk
+    float gaitSpeed = 0, speedChange = 0;    // smoothed acceleration: the slow walk is for steady pace only    // still: standing, not walking
     bool sitting = true, lying = true;    // direction of the last sit / lie change
     // Profile-weighted value: f(profile, row, phase) per gait, blended by weight; returns
     // the profiled share in `share` (the rest falls back to the formula).
@@ -190,7 +196,7 @@ private:
 
 extern const GaitProfile wolfProfiles[3];    // walk, trot, gallop (generated)
 extern const float wolfRest[5][QuadrupedGait::JointCount][3];    // sit, lie, sit up, dead from sit / lie (generated)
-extern const RestMove wolfRestMoves[8];
+extern const RestMove wolfRestMoves[10];
 extern const ActionProfile wolfActions[ActionProfile::KindCount];
 const QuadrupedSpecies& wolfSpecies();
 const QuadrupedSpecies& deerSpecies();
