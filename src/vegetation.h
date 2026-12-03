@@ -55,8 +55,6 @@ struct Vegetation {
     static constexpr int TRAINING_BLADE_INDICES = 24 * 3 * 6;
     static constexpr float MEADOW_DECORATED_PHASE = .88f;
     struct GrassTile {
-        GLuint vao = 0, vbo = 0;
-        GLuint decoratedVao = 0, decoratedVbo = 0;
         int    decoratedCount = 0;
         int    count = 0;
         int    tx = INT_MIN, tz = INT_MIN;   // world tile held (INT_MIN = stale)
@@ -70,10 +68,14 @@ struct Vegetation {
     GrassTile meadowTiles[MEADOW_SIDE*MEADOW_SIDE];
     std::vector<std::array<float,MEADOW_CAPACITY>> meadowRanks;
     std::vector<std::array<float,MEADOW_DECORATED>> meadowDecoratedRanks;
+    std::vector<std::array<float,MEADOW_CAPACITY*8>> meadowData;
+    std::vector<std::array<float,MEADOW_DECORATED*8>> meadowDecoratedData;
     GLuint meadowVbo=0, meadowEbo=0;
     GLsizei meadowIdx=0, meadowFarIdx=0;
     GLuint meadowFarVbo=0, meadowFarEbo=0;
-    GLuint meadowFarVao[MEADOW_SIDE*MEADOW_SIDE]{};
+    GLuint meadowNearInstVbo=0, meadowDecInstVbo=0, meadowFarInstVbo=0;
+    GLuint meadowNearVao=0, meadowDecVao=0, meadowFarVao=0;
+    std::vector<float> meadowNearBuf, meadowDecBuf, meadowFarBuf;
     GLint locMeadowEye=-1, locMeadowRange=-1;
     GLuint landscapeTex=0;
     glm::vec3 landscapeSun{0};
@@ -94,10 +96,9 @@ struct Vegetation {
     Shader vegDepthSh;   // instanced sun-depth pass (tree LOD0 shadow casters)
     // Custom uniforms not covered by Shader's standard cache:
     GLint locWind = -1, locRange = -1, locFadeIn = -1, locFadeOut = -1, locBake = -1;
-    GLint locStableBroadleaf = -1, locImpStableBroadleaf = -1;
+    GLint locStableBroadleaf = -1;
     GLint locWindD = -1;                       // vegDepthSh windAmp
-    GLint locImpSize = -1, locImpFadeIn = -1, locImpFadeOut = -1;  // impSh
-    GLint locImpMultiAngle = -1;
+    GLint locImpBounds = -1, locImpFadeIn = -1, locImpFadeOut = -1;  // impSh
     bool earlyTreeImpostors = false;
 
     // Geometry: shared vertex/index buffers; one VAO per (mesh, instance stream).
@@ -109,9 +110,9 @@ struct Vegetation {
     GLuint  vaoBush = 0, vaoBushShadow = 0;
     GLuint trainingBranchTex=0,trainingBroadleafTex=0,importedTreeTex[3]{};
     struct SpruceMesh {
-        GLuint vbo=0,ebo=0,lowVbo=0,lowEbo=0,vao[4]{},impostor=0,lobbyImpostor=0;
-        GLuint multiAngleImpostor=0;
-        glm::vec3 multiAngleBounds{}; // width, height, vertical center at scale 1
+        GLuint vbo=0,ebo=0,lowVbo=0,lowEbo=0,vao[4]{};
+        GLuint impostorAlbedo=0,impostorNormal=0;
+        float impostorRadius=0,impostorCenterY=0;
         GLsizei count=0,lowCount=0;
         float radius=0,minY=0,maxY=0;
     };
@@ -129,6 +130,16 @@ struct Vegetation {
     GLsizei natureFirst[NATURE_PLANT_TYPES]{},natureCount[NATURE_PLANT_TYPES]{};
     std::array<std::vector<float>,NATURE_PLANT_TYPES> natureLit,natureShadow;
     void drawNaturePlants(bool shadow);
+    static constexpr int TRUNK_TYPES = 4;
+    GLuint trunkVbo = 0, trunkEbo = 0, trunkTex = 0, vaoTrunk = 0, vaoTrunkShadow = 0;
+    GLsizei trunkFirst[TRUNK_TYPES]{}, trunkCount[TRUNK_TYPES]{};
+    std::vector<Tree> trunks;
+    SpatialGrid trunkGrid;
+    std::array<std::vector<float>, TRUNK_TYPES> trunkLit, trunkShadow;
+    bool initTrunks(const char* base);
+    void buildTrunks();
+    void drawTrunks(const Frustum& fr, const glm::vec3& eye, bool shadow);
+    void destroyTrunks();
     GLuint  bushTex = 0;                          // berry-bush photo, alpha cutout
     GLuint  shadowTex = 0;                        // shadow map texture reference for impostor bake
 
@@ -164,8 +175,7 @@ struct Vegetation {
 void   vegBuildTrainingMeadow(std::vector<float>& v, std::vector<unsigned>& idx, bool far);
 void   vegBuildBush(std::vector<float>& v, std::vector<unsigned>& idx);
 GLuint vegMakeVAO(GLuint vbo, GLuint ebo, GLuint inst);   // 10-float verts + stream
-enum class TreeImpostorBake { Side, Azimuth, MultiAngle };
-bool   vegBakeImpostor(Vegetation& veg, int type, TreeImpostorBake mode);
+bool   vegBakeImpostor(Vegetation& veg, int type);
 // GLSL-mirror of basic.frag's fbm (same float math) so CPU placement masks agree
 // with the shader's dirt-field / dry-patch regions.
 float  vegFbm(float x, float y);

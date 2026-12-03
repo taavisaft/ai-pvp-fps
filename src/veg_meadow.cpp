@@ -30,31 +30,81 @@ void Vegetation::prepareMeadow() {
     };
     if (!meadowVbo) upload(meadowVbo,meadowEbo,meadowIdx,false);
     if (!meadowFarVbo) upload(meadowFarVbo,meadowFarEbo,meadowFarIdx,true);
+    if (!meadowNearInstVbo) {
+        glGenBuffers(1,&meadowNearInstVbo);
+        glGenBuffers(1,&meadowDecInstVbo);
+        glGenBuffers(1,&meadowFarInstVbo);
+        meadowNearVao=vegMakeVAO(meadowVbo,meadowEbo,meadowNearInstVbo);
+        meadowDecVao=vegMakeVAO(meadowVbo,meadowEbo,meadowDecInstVbo);
+        meadowFarVao=vegMakeVAO(meadowFarVbo,meadowFarEbo,meadowFarInstVbo);
+    }
     meadowEnabled=getenv("FPS_NOMEADOW")==nullptr;
     meadowSide=gMapId==MAP_LOBBY ? MEADOW_SIDE : 24;
-    meadowRanks.resize(meadowSide*meadowSide);
-    meadowDecoratedRanks.resize(meadowSide*meadowSide);
-    for(int i=0;i<meadowSide*meadowSide;++i) {
+    const size_t tileCount=size_t(meadowSide*meadowSide);
+    meadowRanks.resize(tileCount);
+    meadowDecoratedRanks.resize(tileCount);
+    meadowData.resize(tileCount);
+    meadowDecoratedData.resize(tileCount);
+    for(size_t i=0;i<tileCount;++i) {
         GrassTile& t=meadowTiles[i];
-        t.tx=t.tz=INT_MIN; t.count=0;
-        if(!t.vbo) glGenBuffers(1,&t.vbo);
-        glBindBuffer(GL_ARRAY_BUFFER,t.vbo);
-        glBufferData(GL_ARRAY_BUFFER,MEADOW_CAPACITY*8*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
-        if(!t.vao) t.vao=vegMakeVAO(meadowVbo,meadowEbo,t.vbo);
-        t.decoratedCount=0;
-        if(!t.decoratedVbo) glGenBuffers(1,&t.decoratedVbo);
-        glBindBuffer(GL_ARRAY_BUFFER,t.decoratedVbo);
-        glBufferData(GL_ARRAY_BUFFER,MEADOW_DECORATED*8*sizeof(float),nullptr,GL_DYNAMIC_DRAW);
-        if(!t.decoratedVao) t.decoratedVao=vegMakeVAO(meadowVbo,meadowEbo,t.decoratedVbo);
-        if(!meadowFarVao[i]) meadowFarVao[i]=vegMakeVAO(meadowFarVbo,meadowFarEbo,t.vbo);
+        t.tx=t.tz=INT_MIN; t.count=0; t.decoratedCount=0;
     }
-    printf("[meadow] %d reserved tiles, %d m draw\n",meadowSide*meadowSide,
+    meadowNearBuf.reserve(262144);
+    meadowDecBuf.reserve(65536);
+    meadowFarBuf.reserve(262144);
+    printf("[meadow] %d reserved tiles (batched 3-draw), %d m draw\n",meadowSide*meadowSide,
            gMapId==MAP_LOBBY ? 90 : 50);
+}
+
+static void drawMeadowBatch(GLuint vao, GLuint vbo, GLsizei idxCount,
+                            size_t firstIdx, const std::vector<float>& buf) {
+    if (buf.empty()) return;
+    const GLsizeiptr bytes = (GLsizeiptr)(buf.size() * sizeof(float));
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, bytes, nullptr, GL_STREAM_DRAW);
+    glBufferSubData(GL_ARRAY_BUFFER, 0, bytes, buf.data());
+    glBindVertexArray(vao);
+    glDrawElementsInstanced(GL_TRIANGLES, idxCount, GL_UNSIGNED_INT,
+                            reinterpret_cast<const void*>(firstIdx * sizeof(unsigned)),
+                            (GLsizei)(buf.size() / 8));
 }
 
 void Vegetation::drawMeadow(const Renderer& r, const Frustum& fr, const glm::vec3& eye) {
     if(!meadowEnabled) return;
     updateWorldGrass(eye);
+    meadowNearBuf.clear();
+    meadowDecBuf.clear();
+    meadowFarBuf.clear();
+    for(int iz=0;iz<meadowSide;++iz) for(int ix=0;ix<meadowSide;++ix) {
+        const int slot=iz*meadowSide+ix;
+        const GrassTile& t=meadowTiles[slot];
+        if(!t.count || t.tx==INT_MIN) continue;
+        glm::vec3 center(t.tx*5+2.5f,(t.minY+t.maxY)*.5f,t.tz*5+2.5f);
+        float dx=fmaxf(fabsf(eye.x-center.x)-2.5f,0), dz=fmaxf(fabsf(eye.z-center.z)-2.5f,0);
+        const float plantHeight=1.8f;
+        if(!fr.aabbVisible(center,{4.0f,(t.maxY-t.minY)*.5f+plantHeight,4.0f})) continue;
+        const float* ranks=meadowRanks[slot].data();
+        float distance=sqrtf(dx*dx+dz*dz);
+        float density=gMapId==MAP_LOBBY ? worldMeadowDensity(distance,80.0f,.035f)
+                                        : worldMeadowDensity(distance);
+        int count=(int)(std::lower_bound(ranks,ranks+t.count,density)-ranks);
+        if(!count) continue;
+        const float* src=meadowData[slot].data();
+        if(dx*dx+dz*dz < 32*32) {
+            meadowNearBuf.insert(meadowNearBuf.end(), src, src + count * 8);
+            const float* decoratedRanks=meadowDecoratedRanks[slot].data();
+            int decorated=(int)(std::lower_bound(decoratedRanks,decoratedRanks+t.decoratedCount,density)-decoratedRanks);
+            if(decorated) {
+                const float* decSrc=meadowDecoratedData[slot].data();
+                meadowDecBuf.insert(meadowDecBuf.end(), decSrc, decSrc + decorated * 8);
+            }
+        }
+        float farX=fabsf(eye.x-center.x)+2.5f, farZ=fabsf(eye.z-center.z)+2.5f;
+        if(farX*farX+farZ*farZ > 18*18)
+            meadowFarBuf.insert(meadowFarBuf.end(), src, src + count * 8);
+    }
+    if (meadowNearBuf.empty() && meadowDecBuf.empty() && meadowFarBuf.empty()) return;
+
     meadowSh.use();
     meadowSh.setMat4(meadowSh.locView, r.curView);
     meadowSh.setMat4(meadowSh.locProj, r.curProj);
@@ -76,40 +126,13 @@ void Vegetation::drawMeadow(const Renderer& r, const Frustum& fr, const glm::vec
     meadowSh.setFloat(locGrassRange,gMapId==MAP_LOBBY ? 105.0f : 65.0f);
     glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D,meadowAtlas);
     glActiveTexture(GL_TEXTURE0);
+
     MeadowTimer& timer=meadowTimer[0];
     timer.begin();
-    for(int iz=0;iz<meadowSide;++iz) for(int ix=0;ix<meadowSide;++ix) {
-        const GrassTile& t=meadowTiles[iz*meadowSide+ix];
-        if(!t.count || t.tx==INT_MIN) continue;
-        glm::vec3 center(t.tx*5+2.5f,(t.minY+t.maxY)*.5f,t.tz*5+2.5f);
-        float dx=fmaxf(fabsf(eye.x-center.x)-2.5f,0), dz=fmaxf(fabsf(eye.z-center.z)-2.5f,0);
-        const float plantHeight=1.8f;
-        if(!fr.aabbVisible(center,{4.0f,(t.maxY-t.minY)*.5f+plantHeight,4.0f})) continue;
-        const float* ranks=meadowRanks[iz*meadowSide+ix].data();
-        // Nearest tile point is conservative: per-plant shader thinning handles the
-        // rest, identically in visible and shadow passes.
-        float distance=sqrtf(dx*dx+dz*dz);
-        float density=gMapId==MAP_LOBBY ? worldMeadowDensity(distance,80.0f,.035f)
-                                       : worldMeadowDensity(distance);
-        int count=(int)(std::lower_bound(ranks,ranks+t.count,density)-ranks);
-        if(!count) continue;
-        if(dx*dx+dz*dz < 32*32) {
-            glBindVertexArray(t.vao);
-            glDrawElementsInstanced(GL_TRIANGLES,TRAINING_BLADE_INDICES,GL_UNSIGNED_INT,nullptr,count);
-            const float* decoratedRanks=meadowDecoratedRanks[iz*meadowSide+ix].data();
-            int decorated=(int)(std::lower_bound(decoratedRanks,decoratedRanks+t.decoratedCount,density)-decoratedRanks);
-            if(decorated) {
-                glBindVertexArray(t.decoratedVao);
-                glDrawElementsInstanced(GL_TRIANGLES,meadowIdx-TRAINING_BLADE_INDICES,GL_UNSIGNED_INT,
-                    reinterpret_cast<const void*>(size_t(TRAINING_BLADE_INDICES)*sizeof(unsigned)),decorated);
-            }
-        }
-        float farX=fabsf(eye.x-center.x)+2.5f, farZ=fabsf(eye.z-center.z)+2.5f;
-        if(farX*farX+farZ*farZ > 18*18) {
-            glBindVertexArray(meadowFarVao[iz*meadowSide+ix]);
-            glDrawElementsInstanced(GL_TRIANGLES,meadowFarIdx,GL_UNSIGNED_INT,nullptr,count);
-        }
-    }
+    drawMeadowBatch(meadowNearVao, meadowNearInstVbo, TRAINING_BLADE_INDICES, 0, meadowNearBuf);
+    drawMeadowBatch(meadowDecVao, meadowDecInstVbo, meadowIdx - TRAINING_BLADE_INDICES,
+                    TRAINING_BLADE_INDICES, meadowDecBuf);
+    drawMeadowBatch(meadowFarVao, meadowFarInstVbo, meadowFarIdx, 0, meadowFarBuf);
     glBindVertexArray(0);
     timer.end();
 }
@@ -118,18 +141,13 @@ void Vegetation::destroyMeadow() {
     if(meadowAtlas) glDeleteTextures(1,&meadowAtlas);
     meadowAtlas=0;
     meadowTimer[0].destroy("lit"); meadowTimer[1].destroy("shadow");
-    for(auto& t:meadowTiles) {
-        if(t.vao) glDeleteVertexArrays(1,&t.vao);
-        if(t.vbo) glDeleteBuffers(1,&t.vbo);
-        if(t.decoratedVao) glDeleteVertexArrays(1,&t.decoratedVao);
-        if(t.decoratedVbo) glDeleteBuffers(1,&t.decoratedVbo);
-        t=GrassTile{};
-    }
-    for(auto& vao:meadowFarVao) { if(vao) glDeleteVertexArrays(1,&vao); vao=0; }
-    if(meadowFarVbo) glDeleteBuffers(1,&meadowFarVbo);
-    if(meadowFarEbo) glDeleteBuffers(1,&meadowFarEbo);
-    meadowFarVbo=meadowFarEbo=0;
-    if(meadowVbo) glDeleteBuffers(1,&meadowVbo);
-    if(meadowEbo) glDeleteBuffers(1,&meadowEbo);
-    meadowVbo=meadowEbo=0;
+    for(auto& t:meadowTiles) t=GrassTile{};
+    GLuint vaos[]={meadowNearVao,meadowDecVao,meadowFarVao};
+    for(GLuint v:vaos) if(v) glDeleteVertexArrays(1,&v);
+    GLuint bufs[]={meadowNearInstVbo,meadowDecInstVbo,meadowFarInstVbo,
+                   meadowFarVbo,meadowFarEbo,meadowVbo,meadowEbo};
+    for(GLuint b:bufs) if(b) glDeleteBuffers(1,&b);
+    meadowNearVao=meadowDecVao=meadowFarVao=0;
+    meadowNearInstVbo=meadowDecInstVbo=meadowFarInstVbo=0;
+    meadowFarVbo=meadowFarEbo=meadowVbo=meadowEbo=0;
 }

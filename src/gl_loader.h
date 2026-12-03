@@ -48,7 +48,8 @@
       X(PFNGLCHECKFRAMEBUFFERSTATUSPROC,  fps_glCheckFramebufferStatus,  glCheckFramebufferStatus) \
       X(PFNGLDELETEFRAMEBUFFERSPROC,      fps_glDeleteFramebuffers,      glDeleteFramebuffers) \
       X(PFNGLDRAWELEMENTSINSTANCEDPROC,   fps_glDrawElementsInstanced,   glDrawElementsInstanced) \
-      X(PFNGLVERTEXATTRIBDIVISORPROC,     fps_glVertexAttribDivisor,     glVertexAttribDivisor)
+      X(PFNGLVERTEXATTRIBDIVISORPROC,     fps_glVertexAttribDivisor,     glVertexAttribDivisor) \
+      X(PFNGLDRAWBUFFERSPROC,             fps_glDrawBuffers,             glDrawBuffers)
 
   #define GL_DECLARE(type, name, symbol) extern type name;
   GL_CORE_FUNCS(GL_DECLARE)
@@ -91,6 +92,7 @@
   #define glDeleteFramebuffers      fps_glDeleteFramebuffers
   #define glDrawElementsInstanced   fps_glDrawElementsInstanced
   #define glVertexAttribDivisor     fps_glVertexAttribDivisor
+  #define glDrawBuffers             fps_glDrawBuffers
 
   bool loadGLFunctions();
 #endif

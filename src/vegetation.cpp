@@ -65,14 +65,13 @@ bool Vegetation::init(const char* base, GLuint shadow) {
     locMeadowEye = glGetUniformLocation(vegDepthSh.program,"grassEye");
     locMeadowRange = glGetUniformLocation(vegDepthSh.program,"grassRange");
     locStableBroadleaf = glGetUniformLocation(vegSh.program, "stableBroadleaf");
-    locImpStableBroadleaf = glGetUniformLocation(impSh.program, "stableBroadleaf");
-    locImpSize    = glGetUniformLocation(impSh.program, "impSize");
-    locImpMultiAngle = glGetUniformLocation(impSh.program, "multiAngle");
+    locImpBounds  = glGetUniformLocation(impSh.program, "impBounds");
     locImpFadeIn  = glGetUniformLocation(impSh.program, "fadeIn");
     locImpFadeOut = glGetUniformLocation(impSh.program, "fadeOut");
     impSh.use();
     glUniform1i(glGetUniformLocation(impSh.program, "landscapeMap"), 8);
-    glUniform1i(glGetUniformLocation(impSh.program, "impTex"), 5);   // atlas unit
+    glUniform1i(glGetUniformLocation(impSh.program, "impTex"), 5);      // albedo+alpha atlas
+    glUniform1i(glGetUniformLocation(impSh.program, "impNormTex"), 7);  // normal+AO atlas
     vegSh.use();
     glUniform1i(glGetUniformLocation(vegSh.program, "branchTex"), 6);
     glUniform1i(glGetUniformLocation(vegSh.program, "shadowMap"), 1); // shadow depth unit
@@ -131,6 +130,7 @@ bool Vegetation::init(const char* base, GLuint shadow) {
     glBindVertexArray(0);
 
     if(!initTrainingTrees(base)) return false;
+    initTrunks(base);
     occlusion.init(base);
     return true;
 }
@@ -250,6 +250,8 @@ void Vegetation::invalidate() {
     grid.clear();
     bushes.clear();
     bushGrid.clear();
+    trunks.clear();
+    trunkGrid.clear();
 }
 
 void Vegetation::destroy() {
@@ -257,6 +259,7 @@ void Vegetation::destroy() {
     destroyMeadow();
     destroyLandscape();
     destroyTrainingTrees();
+    destroyTrunks();
     GLuint vaos[] = {vaoImp, vaoBush, vaoBushShadow};
     for (GLuint v : vaos) if (v) glDeleteVertexArrays(1, &v);
     GLuint bufs[] = {quadVbo,

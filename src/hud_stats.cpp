@@ -4,7 +4,9 @@
 
 void drawHUDStats(Renderer& r, const HudState& hud, bool online) {
     char buf[128];
-    snprintf(buf, sizeof(buf), "%d FPS", (int)(hud.fps + 0.5f));
+    int resW = r.fbW > 0 ? r.fbW : r.width;
+    int resH = r.fbH > 0 ? r.fbH : r.height;
+    snprintf(buf, sizeof(buf), "%d FPS  %dX%d", (int)(hud.fps + 0.5f), resW, resH);
     r.drawText(buf, -0.98f, 0.93f, 0.04f, {0.6f, 0.9f, 0.6f}, 0.8f);
     snprintf(buf, sizeof(buf), "FRAME %.2fMS  RENDER CPU %.2fMS", hud.frameMs, hud.renderCpuMs);
     r.drawText(buf, -0.98f, 0.88f, 0.028f, {0.65f, 0.85f, 0.75f}, 0.75f);

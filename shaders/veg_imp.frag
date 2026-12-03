@@ -1,16 +1,24 @@
 #version 330 core
-// The baked albedo uses approximate crown lighting and the world's cloud and fog terms.
+// 8x8 hemi-octahedral impostor: 3-frame barycentric blend + baked normal/AO lighting.
 in vec3  worldPos;
-in vec2  vUV;
+in vec2  vUV0;
+in vec2  vUV1;
+in vec2  vUV2;
+flat in vec2 vCell0;
+flat in vec2 vCell1;
+flat in vec2 vCell2;
+flat in vec3 vWeights;
+flat in vec2 vYawCS;
 in float vTint;
 in float vCutNear;
-in float vSide;
 in float vShade;
 in float vHue;
 
 uniform sampler2D impTex;
+uniform sampler2D impNormTex;
 uniform vec3  eyePos;
 uniform float time;
+uniform float clipWater;
 
 uniform vec3  sunDir;
 uniform vec3  sunColor;
@@ -25,6 +33,7 @@ uniform float saturation;
 
 out vec4 fragColor;
 #include "atmosphere.glsl"
+#include "cloud_shadow.glsl"
 
 float bayer(vec2 p) {
     int x = int(mod(p.x, 4.0));
@@ -33,56 +42,65 @@ float bayer(vec2 p) {
     return (float(m[y * 4 + x]) + 0.5) / 16.0;
 }
 
-float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-               mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float cloudShadow(vec2 xz, float t) {
-    if (cloudAmount <= 0.0) return 1.0;
-    float cl = vnoise(xz * 0.010 + t * 0.010) * 0.65
-             + vnoise(xz * 0.027 - t * 0.013) * 0.35;
-    return 1.0 - cloudAmount * (1.0 - smoothstep(0.35, 0.72, cl));
-}
-
 vec3 grade(vec3 c) {
     c *= exposure;
     c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, saturation);
     return clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
 }
 
-uniform int stableBroadleaf;
-uniform int multiAngle;
-#include "broadleaf_light.glsl"
-uniform float clipWater;
+const float GRID_N = 8.0;
+const float CELL_PAD = 0.5 / 128.0;
+
 void main() {
-    if(clipWater>0.0 && worldPos.y<clipWater) discard;
-    if (bayer(gl_FragCoord.xy) < vCutNear) discard;
-    vec4 texel = texture(impTex, vUV);
-    float coverage = clamp((texel.a - 0.3) / max(fwidth(texel.a), 0.0001) + 0.5, 0.0, 1.0);
+    if (clipWater > 0.0 && worldPos.y < clipWater) discard;
+    if (vCutNear > 0.0 && bayer(gl_FragCoord.xy) < vCutNear) discard;
+
+    vec4 alb = vec4(0.0);
+    vec4 nao = vec4(0.0);
+    if (vWeights.x > 0.005) {
+        vec2 uv = (vCell0 + clamp(vUV0, CELL_PAD, 1.0 - CELL_PAD)) / GRID_N;
+        alb += texture(impTex, uv) * vWeights.x;
+        nao += texture(impNormTex, uv) * vWeights.x;
+    }
+    if (vWeights.y > 0.005) {
+        vec2 uv = (vCell1 + clamp(vUV1, CELL_PAD, 1.0 - CELL_PAD)) / GRID_N;
+        alb += texture(impTex, uv) * vWeights.y;
+        nao += texture(impNormTex, uv) * vWeights.y;
+    }
+    if (vWeights.z > 0.005) {
+        vec2 uv = (vCell2 + clamp(vUV2, CELL_PAD, 1.0 - CELL_PAD)) / GRID_N;
+        alb += texture(impTex, uv) * vWeights.z;
+        nao += texture(impNormTex, uv) * vWeights.z;
+    }
+
+    float coverage = clamp((alb.a - 0.34) / max(fwidth(alb.a), 0.0001) + 0.5, 0.0, 1.0);
     if (coverage < 0.5) discard;
-    if (multiAngle == 1) texel.rgb /= texel.a;
 
-    // Flat light: averaged sun + hemispheric ambient, tuned to sit level with the
-    // mesh LODs' per-normal lighting so the dither band doesn't shift brightness.
-    float localU=(stableBroadleaf==1 || multiAngle==1) ? fract(vUV.x*8.0) : vUV.x;
-    float localV=multiAngle==1 ? fract(vUV.y*3.0) : vUV.y;
-    float side = clamp(0.5 + (localU - 0.5) * 1.6 * vSide, 0.0, 1.0);
-    float crownLight = mix(0.22, 0.95, side) * mix(0.70, 1.10, localV);
-    float neighbours = 1.0 - 0.8 * vShade * (1.0 - 0.75 * localV);
-    vec3 hue = mix(vec3(0.94, 1.0, 0.92), vec3(1.06, 1.0, 0.90), vHue);
-    vec3 lit3 = texel.rgb * vTint * hue
-              * (sunColor * crownLight * neighbours * cloudShadow(worldPos.xz, time)
-                 + mix(groundAmbient, skyZenith, 0.72) * mix(0.72, 1.0, localV));
+    float invA = 1.0 / max(alb.a, 0.001);
+    vec3 albedo = alb.rgb * invA;
+    vec4 normAO = nao * invA;
 
-    if (stableBroadleaf == 1)
-        lit3 = texel.rgb * vTint * broadleafLight(cloudShadow(worldPos.xz, time));
+    vec3 nL = normAO.rgb * 2.0 - 1.0;
+    float nLen = length(nL);
+    nL = nLen > 0.001 ? nL / nLen : vec3(0.0, 1.0, 0.0);
+    vec3 n = vec3(vYawCS.x * nL.x - vYawCS.y * nL.z,
+                  nL.y,
+                  vYawCS.y * nL.x + vYawCS.x * nL.z);
+    float access = clamp(normAO.a, 0.2, 1.0);
+
+    vec3 L = normalize(sunDir);
+    vec3 V = normalize(eyePos - worldPos);
+    float ndl = dot(n, L);
+    float diffuse = 0.55 * max(ndl, 0.0) + 0.45 * abs(ndl);
+    float transmitted = pow(max(dot(-L, V), 0.0), 3.0) * 0.10 * access;
+    float neighbours = 1.0 - 0.55 * vShade * (1.0 - 0.65 * access);
+    float cloud = cloudShadow(worldPos.xz, time);
+
+    vec3 hue = mix(vec3(0.95, 1.0, 0.93), vec3(1.05, 1.0, 0.91), vHue);
+    vec3 sun = sunColor * (diffuse * mix(0.35, 1.0, access) + transmitted) * neighbours * cloud;
+    vec3 ambient = mix(skyHorizon, skyZenith, 0.65) * mix(0.32, 0.72, access)
+                 * mix(0.84, 1.0, n.y * 0.5 + 0.5);
+    vec3 lit3 = albedo * vTint * hue * (sun + ambient);
 
     float dens = 1.0 + fogHeightAmt * exp(-max(worldPos.y, 0.0) / 12.0);
     float fog  = clamp(length(worldPos - eyePos) * dens / fogDist, 0.0, 1.0);

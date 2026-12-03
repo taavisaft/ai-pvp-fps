@@ -25,8 +25,7 @@ static bool importedTree(const char* base,int type,int lod,std::vector<float>& v
 bool Vegetation::initTrainingTrees(const char* base) {
     const char* impostorMode = getenv("FPS_TREE_IMPOSTORS");
     earlyTreeImpostors = impostorMode && strcmp(impostorMode, "early") == 0;
-    const bool multiAngle = earlyTreeImpostors || (impostorMode && strcmp(impostorMode, "1") == 0);
-    if (multiAngle) printf("[veg] lobby multi-angle impostors: %s handoff\n", earlyTreeImpostors ? "early" : "standard");
+    if (earlyTreeImpostors) printf("[veg] octahedral impostors: early handoff\n");
     for(int i=0;i<3;++i) {
         char atlas[1024]; const char* dir=i==2 ? "elm" : trainingImportedPath(8+i);
         snprintf(atlas,sizeof(atlas),"%stextures/%s/atlas.png",base,dir);
@@ -72,6 +71,16 @@ bool Vegetation::initTrainingTrees(const char* base) {
                 mesh.minY=fminf(mesh.minY,v[i+1]);
                 mesh.maxY=fmaxf(mesh.maxY,v[i+1]);
             }
+            if(!low) {
+                const float cy=(mesh.minY+mesh.maxY)*0.5f;
+                float r2=0.0f;
+                for(size_t i=0;i<v.size();i+=12) {
+                    const float dy=v[i+1]-cy;
+                    r2=fmaxf(r2,v[i]*v[i]+dy*dy+v[i+2]*v[i+2]);
+                }
+                mesh.impostorCenterY=cy;
+                mesh.impostorRadius=sqrtf(r2)*1.04f;
+            }
             if(low) { upload(mesh.lowVbo,mesh.lowEbo,v,idx); mesh.lowCount=(GLsizei)idx.size(); }
             else { upload(mesh.vbo,mesh.ebo,v,idx); mesh.count=(GLsizei)idx.size(); }
         }
@@ -81,9 +90,7 @@ bool Vegetation::initTrainingTrees(const char* base) {
         mesh.vao[TRAINING_SHADOW_LOW]=vegMakeVAO(mesh.lowVbo,mesh.lowEbo,streamShadow);
         printf("[veg] training tree %s: %d triangles, low %d\n",TRAINING_TREE_NAMES[type],
                mesh.count/3,mesh.lowCount/3);
-        if(!vegBakeImpostor(*this,type,TreeImpostorBake::Side)) return false;
-        if(!trainingConifer(type) && !vegBakeImpostor(*this,type,TreeImpostorBake::Azimuth)) return false;
-        if(multiAngle && (type == 8 || type == 10) && !vegBakeImpostor(*this,type,TreeImpostorBake::MultiAngle)) return false;
+        if(!vegBakeImpostor(*this,type)) return false;
     }
     return true;
 }
@@ -105,17 +112,14 @@ void Vegetation::drawTrainingTreeStream(const SpeciesStaging& staging,TrainingPa
         if(buf.empty()) continue;
         const auto& mesh=trainingSpruce[type];
         GLsizei count=(GLsizei)(buf.size()/8);
-        if (!shadow) glUniform1i(pass == TRAINING_IMPOSTOR ? locImpStableBroadleaf : locStableBroadleaf,
-                                 trainingConifer(type) ? 0 : 1);
+        const GLsizeiptr bytes = (GLsizeiptr)(buf.size() * sizeof(float));
         glBindBuffer(GL_ARRAY_BUFFER,streams[pass]);
-        glBufferData(GL_ARRAY_BUFFER,buf.size()*sizeof(float),buf.data(),GL_STREAM_DRAW);
+        glBufferData(GL_ARRAY_BUFFER,bytes,nullptr,GL_STREAM_DRAW);
+        glBufferSubData(GL_ARRAY_BUFFER,0,bytes,buf.data());
         if(pass==TRAINING_IMPOSTOR) {
-            const bool multiAngle = gMapId == MAP_LOBBY && mesh.multiAngleImpostor;
-            const glm::vec3 bounds = multiAngle ? mesh.multiAngleBounds : glm::vec3(trainingTreeWidth(type), 1.10f, 0.55f);
-            glUniform1i(locImpMultiAngle, multiAngle);
-            glUniform3f(locImpSize, bounds.x, bounds.y, bounds.z);
-            const GLuint atlas = multiAngle ? mesh.multiAngleImpostor : trainingConifer(type) ? mesh.impostor : mesh.lobbyImpostor;
-            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D,atlas);
+            glUniform2f(locImpBounds, mesh.impostorRadius, mesh.impostorCenterY);
+            glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, mesh.impostorAlbedo);
+            glActiveTexture(GL_TEXTURE7); glBindTexture(GL_TEXTURE_2D, mesh.impostorNormal);
             glActiveTexture(GL_TEXTURE0); glBindVertexArray(vaoImp);
             glDrawArraysInstanced(GL_TRIANGLE_STRIP,0,4,count);
             continue;
@@ -127,7 +131,6 @@ void Vegetation::drawTrainingTreeStream(const SpeciesStaging& staging,TrainingPa
         glBindVertexArray(mesh.vao[pass]);
         glDrawElementsInstanced(GL_TRIANGLES,low ? mesh.lowCount : mesh.count,GL_UNSIGNED_INT,nullptr,count);
     }
-    if (!shadow) glUniform1i(pass == TRAINING_IMPOSTOR ? locImpStableBroadleaf : locStableBroadleaf, 0);
     glBindVertexArray(0);
 }
 
@@ -142,9 +145,8 @@ void Vegetation::destroyTrainingTrees() {
     for(auto& mesh:trainingSpruce) {
         for(auto& vao:mesh.vao) if(vao) glDeleteVertexArrays(1,&vao);
         for(GLuint buffer:{mesh.vbo,mesh.ebo,mesh.lowVbo,mesh.lowEbo}) if(buffer) glDeleteBuffers(1,&buffer);
-        if(mesh.impostor) glDeleteTextures(1,&mesh.impostor);
-        if(mesh.lobbyImpostor) glDeleteTextures(1,&mesh.lobbyImpostor);
-        if(mesh.multiAngleImpostor) glDeleteTextures(1,&mesh.multiAngleImpostor);
+        if(mesh.impostorAlbedo) glDeleteTextures(1,&mesh.impostorAlbedo);
+        if(mesh.impostorNormal) glDeleteTextures(1,&mesh.impostorNormal);
         mesh=SpruceMesh{};
     }
     if(trainingBranchTex) glDeleteTextures(1,&trainingBranchTex);

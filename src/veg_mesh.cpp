@@ -120,69 +120,64 @@ GLuint vegMakeVAO(GLuint vbo, GLuint ebo, GLuint inst) {
     return vao;
 }
 
-// The impostor shader lights the captured LOD0 albedo at draw time.
-bool vegBakeImpostor(Vegetation& veg, int trainingType, TreeImpostorBake mode) {
-    constexpr int texW = 256, texH = 512;
-    auto& mesh = veg.trainingSpruce[trainingType];
-    const bool multiAngle = mode == TreeImpostorBake::MultiAngle;
-    GLuint& texture = multiAngle ? mesh.multiAngleImpostor
-        : mode == TreeImpostorBake::Azimuth ? mesh.lobbyImpostor : mesh.impostor;
-    // Keep the row order and elevations in sync with veg_imp.vert.
-    constexpr float elevations[] = {-20.0f, 0.0f, 25.0f};
-    const int columns = mode == TreeImpostorBake::Side ? 1 : 8;
-    const int rows = multiAngle ? 3 : 1;
-    const int width = texW * columns, height = texH * rows;
-    glm::vec3 bounds(trainingTreeWidth(trainingType), 1.10f, 0.55f);
-    if (multiAngle) {
-        const float halfHeight = (mesh.maxY - mesh.minY) * .5f;
-        float projectedHalf = halfHeight;
-        for (float degrees : elevations) {
-            const float pitch = glm::radians(degrees);
-            projectedHalf = fmaxf(projectedHalf, halfHeight * cosf(pitch) + mesh.radius * fabsf(sinf(pitch)));
-        }
-        // Transparent borders keep neighboring tiles apart under filtering through mip 3.
-        bounds = glm::vec3(2.16f * mesh.radius, 2.16f * projectedHalf, mesh.minY + halfHeight);
-        mesh.multiAngleBounds = bounds;
-    }
-    GLuint fbo = 0, depthRb = 0;
-    glGenTextures(1, &texture);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, nullptr);
+static glm::vec3 hemiOctDecode(float u, float v) {
+    float ex = u * 2.0f - 1.0f;
+    float ey = v * 2.0f - 1.0f;
+    float x = (ex + ey) * 0.5f;
+    float z = (ex - ey) * 0.5f;
+    float y = 1.0f - fabsf(x) - fabsf(z);
+    return glm::normalize(glm::vec3(x, fmaxf(y, 0.0f), z));
+}
+
+static GLuint makeAtlasTexture(int size) {
+    GLuint tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    // Deep mips average alpha toward zero-ish values that still pass the cutout
-    // test as a solid smudge — clamp the chain so far trees keep their silhouette.
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 3);
+    return tex;
+}
+
+// Bake 8x8 hemi-octahedral albedo+alpha and tree-local normal+AO atlases via MRT.
+bool vegBakeImpostor(Vegetation& veg, int trainingType) {
+    constexpr int gridN = 8, cellPx = 128, atlasSize = gridN * cellPx;
+    auto& mesh = veg.trainingSpruce[trainingType];
+    const float halfH = (mesh.maxY - mesh.minY) * 0.5f;
+    mesh.impostorCenterY = mesh.minY + halfH;
+    if (mesh.impostorRadius <= 0.0f)
+        mesh.impostorRadius = sqrtf(mesh.radius * mesh.radius + halfH * halfH) * 1.05f;
+    const float R = mesh.impostorRadius;
+
+    mesh.impostorAlbedo = makeAtlasTexture(atlasSize);
+    mesh.impostorNormal = makeAtlasTexture(atlasSize);
+    GLuint fbo = 0, depthRb = 0;
     glGenFramebuffers(1, &fbo);
     glGenRenderbuffers(1, &depthRb);
     glBindRenderbuffer(GL_RENDERBUFFER, depthRb);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, atlasSize, atlasSize);
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
-                           texture, 0);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
-                              depthRb);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mesh.impostorAlbedo, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, mesh.impostorNormal, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depthRb);
+    const GLenum drawBufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, drawBufs);
     bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     if (ok) {
-        glViewport(0, 0, width, height);
-        // The bake writes alpha 1 for surviving fragments. With zeroed gaps, ordinary
-        // mip and bilinear filtering average premultiplied albedo and coverage together.
-        if (multiAngle) glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-        else glClearColor(0.08f, 0.13f, 0.07f, 0.0f);
+        glViewport(0, 0, atlasSize, atlasSize);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         glDisable(GL_CULL_FACE);
 
         veg.vegSh.use();
-        const glm::vec3 center(0.0f, bounds.z, 0.0f);
-        glm::mat4 proj = glm::ortho(-bounds.x * 0.5f, bounds.x * 0.5f,
-                                    -bounds.y * 0.5f, bounds.y * 0.5f,
-                                    0.1f, 10.0f);
+        const glm::vec3 center(0.0f, mesh.impostorCenterY, 0.0f);
+        const glm::mat4 proj = glm::ortho(-R, R, -R, R, 0.1f, R * 6.0f);
         veg.vegSh.setMat4(veg.vegSh.locProj, proj);
         veg.vegSh.setInt(veg.locBake, 1);
-        veg.vegSh.setInt(veg.locTrainingTree,trainingTreeShader(trainingType));
+        veg.vegSh.setInt(veg.locTrainingTree, trainingTreeShader(trainingType));
         veg.vegSh.setFloat(veg.locWind, 0.0f);
         veg.vegSh.setFloat(veg.locRange, 0.0f);
         glUniform2f(veg.locFadeIn, 0.0f, 0.0f);
@@ -190,7 +185,9 @@ bool vegBakeImpostor(Vegetation& veg, int trainingType, TreeImpostorBake mode) {
         veg.vegSh.setFloat(veg.vegSh.locTime, 0.0f);
         veg.vegSh.setVec3(veg.vegSh.locEye, glm::vec3(100.0f));
         glActiveTexture(GL_TEXTURE6);
-        glBindTexture(GL_TEXTURE_2D, trainingType>=8 ? veg.importedTreeTex[trainingImportedTextureSlot(trainingType)] : trainingConifer(trainingType) ? veg.trainingBranchTex : veg.trainingBroadleafTex);
+        glBindTexture(GL_TEXTURE_2D, trainingType >= 8
+            ? veg.importedTreeTex[trainingImportedTextureSlot(trainingType)]
+            : trainingConifer(trainingType) ? veg.trainingBranchTex : veg.trainingBroadleafTex);
         if (veg.shadowTex) {
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, veg.shadowTex);
@@ -200,30 +197,32 @@ bool vegBakeImpostor(Vegetation& veg, int trainingType, TreeImpostorBake mode) {
         const float inst[8] = {0, 0, 0, 1, 0, 0, 1, 0};
         glBindBuffer(GL_ARRAY_BUFFER, veg.streamL0);
         glBufferData(GL_ARRAY_BUFFER, sizeof(inst), inst, GL_STREAM_DRAW);
-        glBindVertexArray(veg.trainingSpruce[trainingType].vao[0]);
-        for (int row = 0; row < rows; ++row) {
-            const float pitch = multiAngle ? glm::radians(elevations[row]) : 0.0f;
-            for (int col = 0; col < columns; ++col) {
-                const float yaw = col * 6.2831853f / columns;
-                const glm::vec3 outward(cosf(yaw) * cosf(pitch), sinf(pitch), sinf(yaw) * cosf(pitch));
-                const glm::mat4 view = glm::lookAt(center + 4.0f * outward, center, glm::vec3(0,1,0));
-                veg.vegSh.setMat4(veg.vegSh.locView,view);
-                glViewport(col * texW,row * texH,texW,texH);
+        glBindVertexArray(mesh.vao[0]);
+        for (int row = 0; row < gridN; ++row) {
+            const float v = (float)row / (float)(gridN - 1);
+            for (int col = 0; col < gridN; ++col) {
+                const float u = (float)col / (float)(gridN - 1);
+                const glm::vec3 outward = hemiOctDecode(u, v);
+                const glm::mat4 view = glm::lookAt(center + outward * (R * 3.0f), center, glm::vec3(0, 1, 0));
+                veg.vegSh.setMat4(veg.vegSh.locView, view);
+                glViewport(col * cellPx, row * cellPx, cellPx, cellPx);
                 glDrawElementsInstanced(GL_TRIANGLES, mesh.count, GL_UNSIGNED_INT, nullptr, 1);
             }
         }
         glBindVertexArray(0);
 
         veg.vegSh.setInt(veg.locBake, 0);
-        veg.vegSh.setInt(veg.locTrainingTree,0);
+        veg.vegSh.setInt(veg.locTrainingTree, 0);
         glEnable(GL_CULL_FACE);
-        glBindTexture(GL_TEXTURE_2D, texture);
+        glBindTexture(GL_TEXTURE_2D, mesh.impostorAlbedo);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, mesh.impostorNormal);
         glGenerateMipmap(GL_TEXTURE_2D);
     }
     glBindTexture(GL_TEXTURE_2D, 0);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDeleteRenderbuffers(1, &depthRb);
     glDeleteFramebuffers(1, &fbo);
-    glClearColor(0.1f, 0.1f, 0.15f, 1.0f);   // restore the renderer's clear color
+    glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
     return ok;
 }

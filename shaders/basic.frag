@@ -145,10 +145,15 @@ vec3 grade(vec3 c) {
 }
 
 // Triplanar sample of an arbitrary map, given precomputed axis blend weights `an`.
+// Flat surfaces (an.y > 0.96) take a single planar XZ fetch; negligible axes are skipped.
 vec3 triplanarTex(sampler2D s, vec3 p, float tile, vec3 an) {
-    return texture(s, p.yz / tile).rgb * an.x
-         + texture(s, p.xz / tile).rgb * an.y
-         + texture(s, p.xy / tile).rgb * an.z;
+    if (an.y > 0.96) return texture(s, p.xz / tile).rgb;
+    vec3 c = vec3(0.0);
+    float w = 0.0;
+    if (an.x > 0.02) { c += texture(s, p.yz / tile).rgb * an.x; w += an.x; }
+    if (an.y > 0.02) { c += texture(s, p.xz / tile).rgb * an.y; w += an.y; }
+    if (an.z > 0.02) { c += texture(s, p.xy / tile).rgb * an.z; w += an.z; }
+    return c / max(w, 1e-4);
 }
 
 vec3 axisBlend(vec3 p) {
@@ -165,6 +170,7 @@ vec3 axisBlend(vec3 p) {
 // macro sample so distant terrain holds still.
 float gFar = 0.0;
 vec3 antiTile(sampler2D s, vec3 p, float tile, vec3 an) {
+    if (gFar >= 0.999) return textureLod(s, p.xz / (tile * 23.0), 4.0).rgb;
     vec3 a = triplanarTex(s, p, tile, an);
     // Second tap rotated ~37 deg AND at a wider, non-integer scale ratio. The
     // rotation decorrelates the two grids so they no longer beat into a tight,

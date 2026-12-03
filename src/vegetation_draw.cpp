@@ -21,7 +21,7 @@ static void drawStream(GLuint vao, GLuint stream, GLsizei idxCount,
 }
 
 void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& eye) {
-    if (!placed) { buildTrees(); buildBushes(); }
+    if (!placed) { buildTrees(); buildBushes(); buildTrunks(); }
 
     if (landscapeSun != r.sunDir) bakeLandscape(r.sunDir);
     const float zoom=r.reflectionPass ? 1.0f : fmaxf(1.0f,fminf(8.0f,
@@ -49,7 +49,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
         glm::vec3 d = t.pos - eye;
         float dist = sqrtf(glm::dot(d, d));
         const bool shrub = t.scale < SHRUB_SCALE;
-        const float handoff = earlyImpostors && trainingSpruce[t.type].multiAngleImpostor ? earlyHandoff : end1;
+        const float handoff = earlyImpostors && trainingSpruce[t.type].impostorAlbedo ? earlyHandoff : end1;
         if (shrub && dist < handoff) { pushTree(speciesShrub[t.type], t); gVegStats.treesL1++; }
         if (!shrub && dist < end0 && !r.reflectionPass) { pushTree(speciesL0[t.type], t); gVegStats.treesL0++; }
         if (!shrub && (dist >= end0 || r.reflectionPass) && dist < handoff) { pushTree(speciesL1[t.type], t); gVegStats.treesL1++; }
@@ -113,6 +113,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     glUniform2f(locFadeOut, bushFade_, bushEnd_);
     drawStream(vaoBush, streamBush, bushIdx, bufBush);
     drawNaturePlants(false);
+    drawTrunks(fr, eye, false);
 
     if(!r.reflectionPass) drawMeadow(r,fr,eye);
     glBindVertexArray(0);
@@ -149,7 +150,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
 
 void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float time,
                             const glm::mat4& lightSpace) {
-    if (!placed) { buildTrees(); buildBushes(); }
+    if (!placed) { buildTrees(); buildBushes(); buildTrunks(); }
 
     bufBushShadow.clear();
     for(auto& buf:natureShadow) buf.clear();
@@ -188,6 +189,7 @@ void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float 
     glActiveTexture(GL_TEXTURE0);
     drawStream(vaoBushShadow, streamBushShadow, bushIdx, bufBushShadow);
     drawNaturePlants(true);
+    drawTrunks(sunFr, focus, true);
     // Grass receives world shadows in the lit pass, but does not cast them.
 }
 

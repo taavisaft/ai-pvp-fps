@@ -77,18 +77,19 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
     std::sort(plants.begin(),plants.begin()+count,[](const auto& a,const auto& b) {
         return meadowRank(a[5])<meadowRank(b[5]);
     });
-    for(int i=0;i<count;++i) meadowRanks[slot][i]=meadowRank(plants[i][5]);
-    glBindBuffer(GL_ARRAY_BUFFER,tile.vbo);
-    if(count) glBufferSubData(GL_ARRAY_BUFFER,0,count*8*sizeof(float),plants.data());
-    std::array<std::array<float,8>,MEADOW_DECORATED> decorated;
+    float* dst = meadowData[slot].data();
+    for(int i=0;i<count;++i) {
+        meadowRanks[slot][i]=meadowRank(plants[i][5]);
+        std::copy_n(plants[i].data(), 8, dst + i * 8);
+    }
+    float* decDst = meadowDecoratedData[slot].data();
     int decoratedCount=0;
     for(int i=0;i<count && decoratedCount<MEADOW_DECORATED;++i) {
         if(plants[i][5]<MEADOW_DECORATED_PHASE) continue;
         meadowDecoratedRanks[slot][decoratedCount]=meadowRank(plants[i][5]);
-        decorated[decoratedCount++]=plants[i];
+        std::copy_n(plants[i].data(), 8, decDst + decoratedCount * 8);
+        ++decoratedCount;
     }
-    glBindBuffer(GL_ARRAY_BUFFER,tile.decoratedVbo);
-    if(decoratedCount) glBufferSubData(GL_ARRAY_BUFFER,0,decoratedCount*8*sizeof(float),decorated.data());
     tile.decoratedCount=decoratedCount;
     tile.count=count; tile.tx=tx; tile.tz=tz;
 }

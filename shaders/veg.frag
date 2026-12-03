@@ -32,7 +32,8 @@ uniform sampler2D shadowMap;
 uniform sampler2D branchTex;   // needle-spray photo, alpha cutout
 uniform int       useShadow;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+layout(location = 1) out vec4 fragNormalAO;
 #include "atmosphere.glsl"
 
 float bayer(vec2 p) {
@@ -136,8 +137,11 @@ void main() {
         access=canopyAccess();
         albedo*=trainingTree>1 && trainingTree<5 ? vec3(.90,1.0,.83) : vec3(.96);
     }
-    if (bake == 1) {   // Retain canopy depth in the distant albedo capture.
-        fragColor = vec4(albedo*(crown ? mix(.52,.98,access) : 1.0), 1.0);
+    if (bake == 1) {
+        // MRT impostor bake: pure premultiplied albedo + tree-local normal/canopy AO.
+        fragColor = vec4(albedo, 1.0);
+        vec3 bn = normalize(vNormal);
+        fragNormalAO = vec4(bn * 0.5 + 0.5, crown ? access : 1.0);
         return;
     }
 
