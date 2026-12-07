@@ -56,9 +56,10 @@ out vec4 fragColor;
 // with a slope-scaled bias. Anything outside the light frustum is treated as lit.
 #include "atmosphere.glsl"
 uniform sampler2D landscapeMap;
+uniform float landscapeHalf;
 vec4 landscapeCover(vec2 xz) {
-    vec2 inside = step(abs(xz), vec2(1023.0));
-    return texture(landscapeMap, xz / 2048.0 + 0.5) * (inside.x * inside.y);
+    vec2 inside = step(abs(xz), vec2(landscapeHalf - 1.0));
+    return texture(landscapeMap, xz / (2.0 * landscapeHalf) + 0.5) * (inside.x * inside.y);
 }
 float farSun = 1.0;
 float canopy = 0.0;

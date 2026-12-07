@@ -9,6 +9,7 @@ uniform mat4  view;
 uniform mat4  proj;
 uniform vec3  eyePos;
 uniform sampler2D landscapeMap;
+uniform float landscapeHalf;
 uniform vec2  impBounds;               // x = bounding sphere radius, y = center Y (scale 1)
 uniform vec2  fadeIn;
 uniform vec2  fadeOut;
@@ -84,7 +85,7 @@ void main() {
 
     worldPos = wp;
     vTint    = iB.z;
-    vShade   = texture(landscapeMap, iA.xz / 2048.0 + 0.5).g;
+    vShade   = texture(landscapeMap, iA.xz / (2.0 * landscapeHalf) + 0.5).g;
     vHue     = fract(iB.x * 3.7);
     float dist = length(iA.xyz - eyePos);
     if (dist > 250.0) {

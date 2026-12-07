@@ -66,6 +66,7 @@ bool Vegetation::init(const char* base, GLuint shadow) {
     locMeadowRange = glGetUniformLocation(vegDepthSh.program,"grassRange");
     locStableBroadleaf = glGetUniformLocation(vegSh.program, "stableBroadleaf");
     locImpBounds  = glGetUniformLocation(impSh.program, "impBounds");
+    locImpLandscapeHalf = glGetUniformLocation(impSh.program, "landscapeHalf");
     locImpFadeIn  = glGetUniformLocation(impSh.program, "fadeIn");
     locImpFadeOut = glGetUniformLocation(impSh.program, "fadeOut");
     impSh.use();
@@ -163,7 +164,7 @@ void Vegetation::buildTrees() {
     for (int i = 0; i < (int)trees.size(); i++)
         grid.insert(trees[i].pos.x, trees[i].pos.z, i);
     occlusion.reset();
-    for(const Tree& t:trees) {
+    if(occlusion.enabled()) for(const Tree& t:trees) {
         const auto& mesh=trainingSpruce[t.type];
         float radius=fmaxf(mesh.radius*1.6f,trainingTreeWidth(t.type)*.5f)*t.scale+2.0f;
         float bottom=(mesh.minY-.4f)*t.scale-2.0f;

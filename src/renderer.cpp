@@ -13,6 +13,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 bool Renderer::init(const char* title, int w, int h) {
+    if (!taigaTerrain.init()) return false;
     width = w;
     height = h;
 

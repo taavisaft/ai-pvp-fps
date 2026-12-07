@@ -2,15 +2,15 @@
 - Project: AI PvP FPS
 - Date: 2026-12-07
 - Status: active
-- Summary: From-scratch C++17/SDL2/OpenGL 16-player online FPS; world work in offline lobby (nature, wildlife).
-- Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1 (macOS arm64 download)
-- Done: uncommitted player anatomy/animation/foot-plant changes; landscaping and vegetation (2026-12-03); wolf AI and motion (2026-12-01..03); ragdoll deer (2026-11-28); roads, nature optimization (2026-10-31)
-- Next: finish and verify player anim changes; P0 network work (bounded input validation, fixed-tick input acks/replay)
+- Summary: From-scratch C++17/SDL2/OpenGL 16-player FPS with an 8×8 km offline training lobby.
+- Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
+- Done: 8×8 km offline lobby, 40.01% forest biome coverage, 429,351 trees. All 23 tests passed. Medium at 2560×1440 averaged 31.38 ms at the canopy view (was 20.92 ms) and 40.07 ms in the outer forest.
+- Next: Profile distant forest rendering and test canopy patches.
 - Blockers: none
-- Needs me: commit uncommitted changes in 6 src files; decide when to promote lobby world to online
+- Needs me: none
 - Revenue impact: none
 - Type: own
 - Value: unknown
 - Deadline: none
-- Timeline: v0.1.1 released; lobby-to-online promotion not scheduled
+- Timeline: v0.1.1 released; offline-to-online promotion not scheduled
 - Hours left: unknown

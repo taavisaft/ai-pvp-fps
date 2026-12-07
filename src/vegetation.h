@@ -99,6 +99,7 @@ struct Vegetation {
     GLint locStableBroadleaf = -1;
     GLint locWindD = -1;                       // vegDepthSh windAmp
     GLint locImpBounds = -1, locImpFadeIn = -1, locImpFadeOut = -1;  // impSh
+    GLint locImpLandscapeHalf = -1;
     bool earlyTreeImpostors = false;
 
     // Geometry: shared vertex/index buffers; one VAO per (mesh, instance stream).

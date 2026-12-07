@@ -22,8 +22,8 @@ cmake --build build --config Release
 ./build/game                         # test lobby
 ```
 
-The game always starts in the offline test lobby: a 2×2 km training landscape
-with a shooting range, flat fields, pond and mixed woodland. All new practice features
+The game always starts in the offline test lobby: an 8×8 km training landscape
+with roughly 40% mixed woodland, a shooting range, fields and a pond. All new practice features
 are available here without launch flags.
 
 The textured practice deer starts about 9 m ahead and left of the default spawn. Walk away

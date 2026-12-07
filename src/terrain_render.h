@@ -1,10 +1,10 @@
 #pragma once
 #include <glm/glm.hpp>
+#include <memory>
 #include "mesh.h"
 #include "frustum.h"
 
-// Chunked LOD terrain renderer for the 2x2 km taiga map, plus the non-walkable
-// mountain vista beyond the play boundary.
+// Chunked LOD terrain renderer for the lobby and Paldiski's mountain vista.
 //
 // The play area is split into CHUNKS x CHUNKS square chunks; each lazily builds up
 // to three meshes of the same ground at different grid steps and draws the tier for
@@ -19,8 +19,8 @@
 //    LOD exists it draws its best already-built tier (or the cheap coarse one,
 //    built instantly) instead of stalling the frame.
 struct TerrainChunks {
-    static constexpr int   CHUNKS     = 16;      // per axis
-    static constexpr float CHUNK_SIZE = 128.0f;  // meters (16 x 128 = 2048)
+    static constexpr int   CHUNKS     = 64;      // maximum per axis
+    static constexpr float CHUNK_SIZE = 128.0f;
     static constexpr int   LODS       = 3;
     static constexpr float LOD_STEP[LODS] = {2.0f, 8.0f, 32.0f};
     static constexpr float LOD_DIST[LODS] = {400.0f, 1000.0f, 1e9f};
@@ -33,7 +33,7 @@ struct TerrainChunks {
         float minY = 0.0f, maxY = 0.0f;
         bool  boundsKnown = false;
     };
-    Chunk chunks[CHUNKS][CHUNKS];
+    std::unique_ptr<Chunk[][CHUNKS]> chunks;
     Mesh  vistaSlab[4];
     bool  vistaBuilt = false;
     int   maxBuildsPerFrame = 1;   // expensive LOD mesh builds budget (quality tier)
@@ -41,6 +41,7 @@ struct TerrainChunks {
     // Draw all visible chunks (+ vista) with whatever program is already set up —
     // the caller (Renderer::drawTerrain) binds textures/uniforms first.
     void draw(const Frustum& fr, const glm::vec3& eye, bool withVista, int finestLod = 0);
+    bool init();
     void prepareTraining();
     void destroy();
 };

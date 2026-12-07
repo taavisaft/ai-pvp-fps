@@ -34,13 +34,18 @@ inline void buildPropColliders() {
         gProps.push_back({x, terrainHeight(x, z), z, 1.0f, i * 1.1f, 1.0f,
                           PROP_TRUNK, (uint8_t)i, 0.52f, TRUNK_H[i]});
     }
+    // Keep the original lattice origin so props near the range keep their positions.
+    constexpr float origin = -1024.0f;
     const float trunkStep = 22.0f;
-    const int trunkN = (int)(2.0f * LOBBY_HALF / trunkStep);
-    for (int iz = 0; iz < trunkN; ++iz)
-        for (int ix = 0; ix < trunkN; ++ix) {
+    const int trunkFirst = (int)floorf((-LOBBY_HALF - origin) / trunkStep);
+    const int trunkEnd = (int)ceilf((LOBBY_HALF - origin) / trunkStep);
+    for (int iz = trunkFirst; iz < trunkEnd; ++iz)
+        for (int ix = trunkFirst; ix < trunkEnd; ++ix) {
             if (mapRand(ix, iz, 71) > 0.28f) continue;
-            float x = -LOBBY_HALF + (ix + 0.5f) * trunkStep + (mapRand(ix, iz, 72) - 0.5f) * 16.0f;
-            float z = -LOBBY_HALF + (iz + 0.5f) * trunkStep + (mapRand(ix, iz, 73) - 0.5f) * 16.0f;
+            float x = origin + (ix + 0.5f) * trunkStep + (mapRand(ix, iz, 72) - 0.5f) * 16.0f;
+            float z = origin + (iz + 0.5f) * trunkStep + (mapRand(ix, iz, 73) - 0.5f) * 16.0f;
+            if (fabsf(x) >= LOBBY_HALF || fabsf(z) >= LOBBY_HALF) continue;
+            if (fabsf(z) > -origin && fabsf(trainingRoadOffset(x,z)) < TRAINING_ROAD_BANK) continue;
             if (naturePreviewArea(x, z) || (fabsf(x) < 42.0f && fabsf(z) < 42.0f)) continue;
             if (natureFenceClearance(x, z, 2.0f)) continue;
             if (trainingForest(x, z) < 0.35f) continue;
@@ -68,11 +73,13 @@ inline void buildPropColliders() {
                           PROP_ROCK, 0, 0.88f * s[2], 0.82f * s[2]});
 
     const float rockStep = 20.0f;
-    const int rockN = (int)(2.0f * LOBBY_HALF / rockStep);
-    for (int iz = 0; iz < rockN; ++iz)
-        for (int ix = 0; ix < rockN; ++ix) {
-            float x = -LOBBY_HALF + (ix + 0.5f) * rockStep + (mapRand(ix, iz, 81) - 0.5f) * 16.0f;
-            float z = -LOBBY_HALF + (iz + 0.5f) * rockStep + (mapRand(ix, iz, 82) - 0.5f) * 16.0f;
+    const int rockFirst = (int)floorf((-LOBBY_HALF - origin) / rockStep);
+    const int rockEnd = (int)ceilf((LOBBY_HALF - origin) / rockStep);
+    for (int iz = rockFirst; iz < rockEnd; ++iz)
+        for (int ix = rockFirst; ix < rockEnd; ++ix) {
+            float x = origin + (ix + 0.5f) * rockStep + (mapRand(ix, iz, 81) - 0.5f) * 16.0f;
+            float z = origin + (iz + 0.5f) * rockStep + (mapRand(ix, iz, 82) - 0.5f) * 16.0f;
+            if (fabsf(x) >= LOBBY_HALF || fabsf(z) >= LOBBY_HALF) continue;
             if (naturePreviewArea(x, z) || (fabsf(x) < 42.0f && fabsf(z) < 42.0f)) continue;
             if (natureFenceClearance(x, z, 2.2f)) continue;
             if (trainingPavementEdge(x, z) < 2.2f || khrushchevkaClearance(x, z, 2.5f)) continue;
@@ -99,7 +106,7 @@ inline void buildPropColliders() {
         minY = fminf(minY, p.y - 1.0f);
         maxY = fmaxf(maxY, p.y + p.height + 1.0f);
     }
-    gPropColGrid.init(LOBBY_HALF, 32, minY, maxY);
+    gPropColGrid.init(LOBBY_HALF, 128, minY, maxY);
     for (int i = 0; i < (int)gProps.size(); ++i)
         gPropColGrid.insert(gProps[i].x, gProps[i].z, i);
 }

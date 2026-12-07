@@ -11,6 +11,7 @@ inline float trainingPondRadius(float x,float z) {
     return sqrtf(dx*dx+dz*dz)*(1.0f+.06f*sinf(x*.12f+z*.09f));
 }
 constexpr float TRAINING_OVERLOOK_X=-650.0f, TRAINING_OVERLOOK_Z=460.0f;
+constexpr float TRAINING_FOREST_THRESHOLD=.543f;
 inline float trainingRidge(float x,float z,float cx,float cz,float rx,float rz) {
     float dx=(x-cx)/rx,dz=(z-cz)/rz;
     return 1-lobbySmooth(0,1,sqrtf(dx*dx+dz*dz));
@@ -21,6 +22,8 @@ inline float trainingLandscapeHeight(float x,float z) {
     h+=1.2f*sinf(x*.005f+z*.003f)*sinf(z*.006f+.4f);
     h+=170*trainingRidge(x,z,-780,180,750,1500);
     h+=125*trainingRidge(x,z,850,-450,700,1100);
+    float outer=lobbySmooth(1024,1800,fmaxf(fabsf(x),fabsf(z)));
+    if(outer>0) h+=outer*70.0f*terrValueNoise(x*.0014f-21,z*.0014f+39);
     float r=trainingPondRadius(x,z);
     float basin=1-lobbySmooth(1.5f,3.5f,r);
     h=h*(1-basin)+(6.3f+2.2f*(r-1.0f)+.12f*(h-12.0f))*basin;

@@ -33,7 +33,7 @@ struct Renderer {
     GLuint meadowSky=0, daySky=0, pondFBO=0, pondTexture=0, pondDepth=0;
     GLuint roadSurfaceTex=0, roadGravelTex=0;
     GLint skyPanoramaLoc=-1, skyUsePanoramaLoc=-1;
-    GLint landscapeMapLoc=-1, skyPanoramaTurnLoc=-1, meadowMapLoc=-1;
+    GLint landscapeHalfLoc=-1, skyPanoramaTurnLoc=-1, meadowMapLoc=-1;
     float hazeCool=0;
     GLint pondReflectionLoc=-1, pondTimeLoc=-1, pondReflectionMixLoc=-1;
     float pondReflectionMix=0;
@@ -101,7 +101,7 @@ struct Renderer {
     Mesh   ground;   // 100x100 quad at y=0 (water plane, scaled per draw)
     Mesh   kar98;    // scoped bolt-action rifle, shared by both player views
     Mesh   terrain;        // small lobby heightfield (rebuilt on map switch)
-    TerrainChunks taigaTerrain;  // chunked LOD 2 km ground + mountain vista
+    TerrainChunks taigaTerrain;
     Vegetation    veg;           // instanced grass + LOD spruce forest (taiga only)
     Mesh natureFence;
     bool initNatureFence();

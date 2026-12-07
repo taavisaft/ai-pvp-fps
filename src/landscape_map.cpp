@@ -3,22 +3,22 @@
 #include <algorithm>
 #include <cmath>
 
-static constexpr int LANDSCAPE_SIDE = 1024;
-
 void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
     landscapeSun = sunDir;
-    const float texel = 2.0f * LOBBY_HALF / LANDSCAPE_SIDE;
+    const int side = gMapId == MAP_LOBBY ? 2048 : 1024;
+    const float half = gArenaHalf;
+    const float texel = 2.0f * half / side;
     // RGBA8: R=canopy, G=farSun, B=conifer litter weight, A=trunk root-ring soil.
-    landscapePixels.assign((size_t)LANDSCAPE_SIDE * LANDSCAPE_SIDE * 4, 0);
+    landscapePixels.assign((size_t)side * side * 4, 0);
     auto splat = [&](int channel, float cx, float cz, float radius, float strength) {
-        float u = (cx + LOBBY_HALF) / texel, v = (cz + LOBBY_HALF) / texel, r = radius / texel + .75f;
-        int x0 = std::max(0, (int)floorf(u - r)), x1 = std::min(LANDSCAPE_SIDE - 1, (int)ceilf(u + r));
-        int z0 = std::max(0, (int)floorf(v - r)), z1 = std::min(LANDSCAPE_SIDE - 1, (int)ceilf(v + r));
+        float u = (cx + half) / texel, v = (cz + half) / texel, r = radius / texel + .75f;
+        int x0 = std::max(0, (int)floorf(u - r)), x1 = std::min(side - 1, (int)ceilf(u + r));
+        int z0 = std::max(0, (int)floorf(v - r)), z1 = std::min(side - 1, (int)ceilf(v + r));
         for (int z = z0; z <= z1; ++z) for (int x = x0; x <= x1; ++x) {
             float dx = x + .5f - u, dz = z + .5f - v;
             float t = std::min(1.0f, std::max(0.0f, (sqrtf(dx * dx + dz * dz) / r - .35f) / .65f));
             uint8_t value = (uint8_t)(255.0f * strength * (1 - t * t * (3 - 2 * t)));
-            uint8_t& pixel = landscapePixels[((size_t)z * LANDSCAPE_SIDE + x) * 4 + channel];
+            uint8_t& pixel = landscapePixels[((size_t)z * side + x) * 4 + channel];
             pixel = std::max(pixel, value);
         }
     };
@@ -50,7 +50,7 @@ void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
     }
     glBindTexture(GL_TEXTURE_2D, landscapeTex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, LANDSCAPE_SIDE, LANDSCAPE_SIDE, 0, GL_RGBA,
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, side, side, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, landscapePixels.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, 0);

@@ -56,6 +56,22 @@ static void scatterTrees(std::vector<TreeInstance>& out) {
             out.push_back({x,terrainHeight(x,z)-.15f,z,scale,
                            mapRand(ix,iz,305)*6.2831853f,.78f+mapRand(ix,iz,306)*.30f});
         }
+        // Extend the same forest mask beyond the established range landscape.
+        constexpr float outerStep=7.5f;
+        constexpr int outerSide=int(2*LOBBY_HALF/outerStep);
+        for(int iz=0;iz<outerSide;++iz) for(int ix=0;ix<outerSide;++ix) {
+            float x=-LOBBY_HALF+(ix+.5f+(mapRand(ix,iz,341)-.5f)*.8f)*outerStep;
+            float z=-LOBBY_HALF+(iz+.5f+(mapRand(ix,iz,342)-.5f)*.8f)*outerStep;
+            if(fabsf(x)<=1016 && fabsf(z)<=1016) continue;
+            if(fabsf(trainingRoadOffset(x,z))<TRAINING_ROAD_BANK) continue;
+            float forest=trainingForest(x,z);
+            float stand=lobbySmooth(TRAINING_FOREST_THRESHOLD-.12f,TRAINING_FOREST_THRESHOLD+.12f,forest);
+            if(mapRand(ix,iz,343)>=stand*(.32f+.65f*forest)) continue;
+            float scale=9+mapRand(ix,iz,344)*10;
+            if(mapRand(ix,iz,345)<.12f) scale*=.45f;
+            out.push_back({x,terrainHeight(x,z)-.15f,z,scale,
+                           mapRand(ix,iz,346)*6.2831853f,.78f+mapRand(ix,iz,347)*.30f});
+        }
         for(int cz=-6;cz<6;++cz) for(int cx=-6;cx<6;++cx) {
             if(mapRand(cx,cz,321)>.45f) continue;
             float centerX=(cx+.2f+.6f*mapRand(cx,cz,322))*160, centerZ=(cz+.2f+.6f*mapRand(cx,cz,323))*160;
@@ -141,9 +157,9 @@ void buildTreeColliders() {
         gTreeTrunkMaxRadius = fmaxf(gTreeTrunkMaxRadius, TREE_TRUNK_BASE * t.scale);
     }
 
-    // XZ grid matching the render cull grid's resolution, so cell queries are cheap.
+    // Keep lobby collision cells near 32 m as the map expands.
     float half  = (gMapId == MAP_LOBBY) ? LOBBY_HALF : PALDISKI_HALF;
-    int   cells = (gMapId == MAP_LOBBY) ? 64 : 32;
+    int   cells = (gMapId == MAP_LOBBY) ? 256 : 32;
     gTreeColGrid.init(half, cells, 0.0f, 1.0f);
     for (int i = 0; i < (int)gTreeCols.size(); i++)
         gTreeColGrid.insert(gTreeCols[i].x, gTreeCols[i].z, i);

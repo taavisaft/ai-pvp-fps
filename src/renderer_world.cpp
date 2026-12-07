@@ -87,9 +87,12 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     glActiveTexture(GL_TEXTURE9);
     glBindTexture(GL_TEXTURE_2D, materials.trainingGroundTex ? materials.trainingGroundTex
                                                               : materials.mats[MAT_GROUND].tex);
-    if (!veg.landscapeTex) veg.bakeLandscape(sunDir);
-    glActiveTexture(GL_TEXTURE8);
-    glBindTexture(GL_TEXTURE_2D, veg.landscapeTex);
+    if (active == &shader) {
+        glActiveTexture(GL_TEXTURE8);
+        if (veg.landscapeSun != sunDir) veg.bakeLandscape(sunDir);
+        glBindTexture(GL_TEXTURE_2D, veg.landscapeTex);
+        shader.setFloat(landscapeHalfLoc, gArenaHalf);
+    }
     glActiveTexture(GL_TEXTURE0);
     active->setFloat(active->locRockTile, materials.mats[MAT_ROCK].tile);
     active->setFloat(active->locDirtTile, materials.mats[MAT_DIRT].tile);

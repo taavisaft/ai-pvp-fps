@@ -22,9 +22,9 @@ bool Renderer::initLandscape(const char* base) {
     if(!daySky) return false;
     glBindTexture(GL_TEXTURE_2D,daySky);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-    landscapeMapLoc=glGetUniformLocation(shader.program,"landscapeMap");
+    landscapeHalfLoc=glGetUniformLocation(shader.program,"landscapeHalf");
     shader.use();
-    shader.setInt(landscapeMapLoc,8);
+    shader.setInt(glGetUniformLocation(shader.program,"landscapeMap"),8);
     meadowMapLoc=glGetUniformLocation(shader.program,"meadowMap");
     shader.setInt(meadowMapLoc,9);
     snprintf(p,sizeof(p),"%stextures/road_asphalt.jpg",base);

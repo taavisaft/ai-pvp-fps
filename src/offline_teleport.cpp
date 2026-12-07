@@ -1,5 +1,6 @@
 #include "offline_teleport.h"
 #include "map.h"
+#include "prop_scatter.h"
 #include "tree_scatter.h"
 
 namespace {
@@ -25,6 +26,11 @@ bool safe(const GameState& game, const glm::vec3& p) {
     gTreeColGrid.forEachNear(p.x,p.z,4,[&](int i) {
         const auto& tree=gTreeCols[i];
         float x=p.x-tree.x,z=p.z-tree.z,r=tree.r+1;
+        if(x*x+z*z<r*r) blocked=true;
+    });
+    gPropColGrid.forEachNear(p.x,p.z,gPropMaxRadius+1,[&](int i) {
+        const auto& prop=gProps[i];
+        float x=p.x-prop.x,z=p.z-prop.z,r=prop.radius+1;
         if(x*x+z*z<r*r) blocked=true;
     });
     for(int i=1;i<MAX_PLAYERS;++i) {

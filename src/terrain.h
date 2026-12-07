@@ -16,7 +16,7 @@
 
 // Integer hash → [0,1). Cheap, deterministic, platform-stable (pure int ops).
 inline float terrHash(int x, int z) {
-    unsigned n = (unsigned)(x * 374761393 + z * 668265263);
+    unsigned n = unsigned(x) * 374761393u + unsigned(z) * 668265263u;
     n = (n ^ (n >> 13)) * 1274126177u;
     n ^= (n >> 16);
     return (float)(n & 0x7fffffffu) / (float)0x7fffffffu;

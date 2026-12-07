@@ -41,7 +41,7 @@ inline glm::vec3 gMapSpawns[64];
 inline int       gMapSpawnCount = 0;
 
 inline uint32_t mapHash(int x, int z, uint32_t salt) {
-    uint32_t h = (uint32_t)(x * 73856093) ^ (uint32_t)(z * 19349663) ^ (salt * 83492791u);
+    uint32_t h = (uint32_t(x) * 73856093u) ^ (uint32_t(z) * 19349663u) ^ (salt * 83492791u);
     h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
     return h;
 }
@@ -91,7 +91,7 @@ inline bool paldiskiSpawnClearance(float x, float z, float radius) {
 // (front face at x=25.4, matching the aim cross drawn client-side), a little test
 // cover, and the practice dummy's yard. Reuses the shared box/spawn arrays so
 // collision, materials, and the minimap bake all work unchanged.
-inline constexpr float LOBBY_HALF        = 1024.0f;
+inline constexpr float LOBBY_HALF        = 4000.0f;
 inline constexpr float LOBBY_WALL_FACE   = 25.4f;  // target wall front plane (x)
 inline constexpr float LOBBY_BULLSEYE_Y  = 1.7f;   // aim-cross height (standing eyes)
 inline constexpr float LOBBY_STAND_X     = -6.0f;

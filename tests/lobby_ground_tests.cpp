@@ -40,6 +40,7 @@ int main() {
     CHECK(sparse>100 && dense>100);
     CHECK(lobbyGrowthDensity(0)<.02f && lobbyGrowthDensity(1)==1);
     setMap(MAP_LOBBY);
+    CHECK(gArenaHalf == 4000 && mapViewHalf() == 4000);
     CHECK(lobbyMeadow(0,30) == 1);
     CHECK(lobbyMeadow(11,30) == 0 && lobbyMeadow(0,41) == 0);
     CHECK(lobbyMeadow(9,30) > 0 && lobbyMeadow(9,30) < 1);
@@ -71,7 +72,7 @@ int main() {
         CHECK(trainingPavedDistance(float(x),TRAINING_ACCESS_Z)<0);
         CHECK(fabsf(terrainHeight(x+1.0f,TRAINING_ACCESS_Z)-terrainHeight(float(x),TRAINING_ACCESS_Z))<.15f);
     }
-    for(int z=-1000;z<=1000;z+=10) {
+    for(int z=-3990;z<=3990;z+=10) {
         float x=trainingRoadX((float)z);
         CHECK(fabsf(trainingRoadOffset(x,(float)z))<.001f);
         float h=terrainHeight(x,(float)z);
@@ -145,19 +146,34 @@ int main() {
         }
         CHECK(fabsf(terrainHeight(x1,z1)-terrainHeight(x0,z0)) < fmaxf(range,land)+.55f);
     }
-    CHECK(gTrees.size() > 30000 && gTrees.size() < 64000);
+    int forestSamples=0, mapSamples=0;
+    for(float z=-LOBBY_HALF+5; z<LOBBY_HALF; z+=10)
+        for(float x=-LOBBY_HALF+5; x<LOBBY_HALF; x+=10) {
+            forestSamples+=trainingForest(x,z)>=TRAINING_FOREST_THRESHOLD &&
+                           fabsf(trainingRoadOffset(x,z))>=TRAINING_ROAD_BANK;
+            ++mapSamples;
+        }
+    float coverage=100.0f*forestSamples/mapSamples;
+    std::printf("training forest %.2f%%, %zu trees\n",coverage,gTrees.size());
+    CHECK(coverage>=39.5f && coverage<=40.5f);
+    CHECK(gTrees.size()==gTreeCols.size());
+    int outerTrees[4]{};
     std::vector<TreeInstance> first = gTrees;
     buildTreeColliders();
     CHECK(first.size() == gTrees.size());
     for (size_t i=0; i<first.size() && i<gTrees.size(); i+=97)
         CHECK(first[i].x==gTrees[i].x && first[i].z==gTrees[i].z && first[i].scale==gTrees[i].scale);
     for (const TreeInstance& tree : gTrees) {
+        CHECK(fabsf(tree.x)<LOBBY_HALF && fabsf(tree.z)<LOBBY_HALF);
+        if(fabsf(tree.x)>3000 && fabsf(tree.z)>3000)
+            ++outerTrees[(tree.x>0)*2+(tree.z>0)];
         CHECK(trainingPavedDistance(tree.x,tree.z)>=8);
         CHECK(fabsf(trainingRoadOffset(tree.x,tree.z))>=TRAINING_ROAD_BANK);
         CHECK(trainingPondRadius(tree.x,tree.z) > 1.1f);
         float dx=tree.x-spawn.x, dz=tree.z-spawn.z;
         CHECK(dx*dx+dz*dz > 6*6);
     }
+    for(int count:outerTrees) CHECK(count>1000);
     setMap(MAP_PALDISKI);
     CHECK(gTrees.size() > 20000 && gTrees.size() < 64000);
     int mature=0;

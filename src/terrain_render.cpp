@@ -1,9 +1,15 @@
 #include "terrain_render.h"
 #include "perf.h"
 #include "map.h"   // PALDISKI_HALF + terrainHeight
+#include <new>
 
 constexpr float TerrainChunks::LOD_STEP[];
 constexpr float TerrainChunks::LOD_DIST[];
+
+bool TerrainChunks::init() {
+    chunks.reset(new(std::nothrow) Chunk[CHUNKS][CHUNKS]);
+    return bool(chunks);
+}
 
 static float roadStep(float x0,float z0,float step) {
     if(gMapId!=MAP_LOBBY) return step;
@@ -35,12 +41,15 @@ static float vistaElev(float x, float z) {
 }
 
 void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista, int finestLod) {
-    const float half = PALDISKI_HALF;
+    const bool lobby = gMapId == MAP_LOBBY;
+    const int side = lobby ? CHUNKS : int(2 * PALDISKI_HALF / CHUNK_SIZE);
+    const float half = side * CHUNK_SIZE * .5f;
+    static_assert(CHUNKS * CHUNK_SIZE * .5f >= LOBBY_HALF);
     int builds = 0;   // expensive-build budget this call (hitch control)
-    const int budget = gMapId==MAP_LOBBY && maxBuildsPerFrame<1 ? 1 : maxBuildsPerFrame;
+    const int budget = lobby && maxBuildsPerFrame<1 ? 1 : maxBuildsPerFrame;
 
-    for (int cz = 0; cz < CHUNKS; cz++)
-    for (int cx = 0; cx < CHUNKS; cx++) {
+    for (int cz = 0; cz < side; cz++)
+    for (int cx = 0; cx < side; cx++) {
         Chunk& c = chunks[cx][cz];
         float x0 = -half + cx * CHUNK_SIZE;
         float z0 = -half + cz * CHUNK_SIZE;
@@ -48,9 +57,13 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
 
         if (c.boundsKnown) {
             glm::vec3 bc(center.x, (c.minY + c.maxY) * 0.5f, center.z);
-            glm::vec3 bh(CHUNK_SIZE * 0.5f, (c.maxY - c.minY) * 0.5f + 4.0f,
+            glm::vec3 bh(CHUNK_SIZE * 0.5f, (c.maxY - c.minY) * 0.5f + (lobby ? 20.0f : 4.0f),
                          CHUNK_SIZE * 0.5f);
             if (!fr.aabbVisible(bc, bh)) continue;
+        } else if (lobby) {
+            // Conservative lobby elevation range, including the coarse skirts.
+            center.y = 188.0f;
+            if (!fr.aabbVisible(center, {CHUNK_SIZE*.5f, 212.0f, CHUNK_SIZE*.5f})) continue;
         }
 
         float dx = center.x - eye.x, dz = center.z - eye.z;
@@ -65,7 +78,8 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
         if (!c.built[LODS - 1]) {
             ScopedBuildTimer timer(BUILD_TERRAIN);
             float mn, mx;
-            float step=roadStep(x0,z0,LOD_STEP[LODS-1]);
+            float step=LOD_STEP[LODS-1];
+            if(!lobby || dist<LOD_DIST[LODS-2]) step=roadStep(x0,z0,step);
             createTerrainPatch(c.lod[LODS - 1], x0, z0, CHUNK_SIZE, CHUNK_SIZE, step,
                                1.5f + step * 0.5f, terrainHeight, &mn, &mx);
             c.built[LODS - 1] = true;
@@ -103,6 +117,7 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
 }
 
 void TerrainChunks::destroy() {
+    if (!chunks) return;
     for (int cz = 0; cz < CHUNKS; cz++)
     for (int cx = 0; cx < CHUNKS; cx++)
         for (int l = 0; l < LODS; l++) {
@@ -115,10 +130,10 @@ void TerrainChunks::destroy() {
 }
 
 void TerrainChunks::prepareTraining() {
-    destroy();
+    const float half=CHUNKS*CHUNK_SIZE*.5f;
     for(int z=0;z<CHUNKS;++z) for(int x=0;x<CHUNKS;++x) {
         auto& c=chunks[x][z];
-        float x0=-PALDISKI_HALF+x*CHUNK_SIZE,z0=-PALDISKI_HALF+z*CHUNK_SIZE;
+        float x0=-half+x*CHUNK_SIZE,z0=-half+z*CHUNK_SIZE;
         float step=lod0Step(x0,z0);
         if(step>=LOD_STEP[0]) continue;
         createTerrainPatch(c.lod[0],x0,z0,CHUNK_SIZE,CHUNK_SIZE,step,

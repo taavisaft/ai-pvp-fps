@@ -23,7 +23,6 @@ static void drawStream(GLuint vao, GLuint stream, GLsizei idxCount,
 void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& eye) {
     if (!placed) { buildTrees(); buildBushes(); buildTrunks(); buildRocks(); }
 
-    if (landscapeSun != r.sunDir) bakeLandscape(r.sunDir);
     const float zoom=r.reflectionPass ? 1.0f : fmaxf(1.0f,fminf(8.0f,
         r.curProj[1][1]*tanf(glm::radians(HIP_FOV)*.5f)));
     const float end0=treeL0End_*(gMapId==MAP_LOBBY ? fminf(zoom,1.5f) : zoom);
@@ -123,6 +122,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     // always drawn somewhere, nothing appears out of thin air.
     {
         impSh.use();
+        impSh.setFloat(locImpLandscapeHalf, gArenaHalf);
         impSh.setFloat(impSh.locClipWater,r.reflectionPass ? TRAINING_POND_Y : 0);
         impSh.setMat4(impSh.locView, r.curView);
         impSh.setMat4(impSh.locProj, r.curProj);
