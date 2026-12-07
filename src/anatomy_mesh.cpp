@@ -7,97 +7,126 @@ namespace {
 struct Builder {
     std::vector<float> v;
     std::vector<unsigned> idx;
-    int sides,rings;
-    void quad(glm::vec3 a,glm::vec3 b,glm::vec3 c,glm::vec3 d,glm::vec3 outward,glm::vec3 color) {
-        glm::vec3 n=glm::normalize(glm::cross(b-a,c-a));
-        if(glm::dot(n,outward)<0) { auto swap=b;b=d;d=swap;n=-n; }
-        unsigned first=unsigned(v.size()/10);
-        for(auto p:{a,b,c,d}) v.insert(v.end(),{p.x,p.y,p.z,n.x,n.y,n.z,color.r,color.g,color.b,.025f});
-        idx.insert(idx.end(),{first,first+1,first+2,first,first+2,first+3});
-    }
-    void tapered(glm::vec2 base,glm::vec2 top,glm::vec3 color,float height=1) {
-        const glm::vec2 corners[]={{1,-.65f},{.65f,-1},{-.65f,-1},{-1,-.65f},
-                                  {-1,.65f},{-.65f,1},{.65f,1},{1,.65f}};
-        glm::vec3 low[8],high[8];
-        for(int i=0;i<8;++i) {
-            low[i]={corners[i].x*base.x,-height*.5f,corners[i].y*base.y};
-            high[i]={corners[i].x*top.x,height*.5f,corners[i].y*top.y};
-        }
-        for(int i=0;i<8;++i) {
-            int j=(i+1)%8;
-            quad(low[i],low[j],high[j],high[i],glm::vec3(corners[i].x,0,corners[i].y),color);
-            quad({0,-height*.5f,0},low[i],low[j],{0,-height*.5f,0},{0,-1,0},color);
-            quad({0,height*.5f,0},high[i],high[j],{0,height*.5f,0},{0,1,0},color);
-        }
-    }
-    void ellipsoid(glm::vec3 center,glm::vec3 radius,glm::vec3 color) {
-        unsigned first=unsigned(v.size()/10);
-        for(int y=0;y<=rings;++y) {
-            float latitude=-1.5707963f+3.14159265f*y/rings;
-            for(int x=0;x<=sides;++x) {
-                float a=6.2831853f*x/sides;
-                glm::vec3 unit(cosf(latitude)*cosf(a),sinf(latitude),cosf(latitude)*sinf(a));
-                glm::vec3 p=center+unit*radius,n=glm::normalize(unit/radius);
-                v.insert(v.end(),{p.x,p.y,p.z,n.x,n.y,n.z,color.r,color.g,color.b,.025f});
+    int sides, rings;
+
+    // Smooth contoured limb/torso tube with rounded caps (replaces blocky prisms).
+    void tube(glm::vec2 bot, glm::vec2 mid, glm::vec2 top, float h,
+              glm::vec3 color, float spec = 0.06f) {
+        const int segs = 4;
+        const float ys[5] = {-0.5f, -0.25f, 0.0f, 0.25f, 0.5f};
+        const glm::vec2 rs[5] = {
+            bot * 0.92f,
+            glm::mix(bot, mid, 0.55f),
+            mid,
+            glm::mix(mid, top, 0.55f),
+            top * 0.92f
+        };
+        unsigned first = (unsigned)(v.size() / 10);
+        for (int r = 0; r <= segs; ++r) {
+            float y = ys[r] * h;
+            glm::vec2 rad = rs[r];
+            float dy = r == 0 ? -0.35f : (r == segs ? 0.35f : 0.0f);
+            for (int s = 0; s <= sides; ++s) {
+                float a = 6.2831853f * s / sides;
+                float ca = cosf(a), sa = sinf(a);
+                glm::vec3 p(ca * rad.x, y, sa * rad.y);
+                glm::vec3 n = glm::normalize(glm::vec3(ca / fmaxf(rad.x, 0.05f), dy, sa / fmaxf(rad.y, 0.05f)));
+                v.insert(v.end(), {p.x, p.y, p.z, n.x, n.y, n.z, color.r, color.g, color.b, spec});
             }
         }
-        for(int y=0;y<rings;++y) for(int x=0;x<sides;++x) {
-            unsigned a=first+y*(sides+1)+x,b=a+sides+1;
-            idx.insert(idx.end(),{a,b,a+1,a+1,b,b+1});
+        for (int r = 0; r < segs; ++r)
+            for (int s = 0; s < sides; ++s) {
+                unsigned a = first + r * (sides + 1) + s, b = a + sides + 1;
+                idx.insert(idx.end(), {a, b, a + 1, a + 1, b, b + 1});
+            }
+    }
+
+    void ellipsoid(glm::vec3 center, glm::vec3 radius, glm::vec3 color, float spec = 0.08f) {
+        unsigned first = (unsigned)(v.size() / 10);
+        for (int y = 0; y <= rings; ++y) {
+            float lat = -1.5707963f + 3.14159265f * y / rings;
+            for (int x = 0; x <= sides; ++x) {
+                float a = 6.2831853f * x / sides;
+                glm::vec3 unit(cosf(lat) * cosf(a), sinf(lat), cosf(lat) * sinf(a));
+                glm::vec3 p = center + unit * radius;
+                glm::vec3 n = glm::normalize(unit / radius);
+                v.insert(v.end(), {p.x, p.y, p.z, n.x, n.y, n.z, color.r, color.g, color.b, spec});
+            }
         }
+        for (int y = 0; y < rings; ++y)
+            for (int x = 0; x < sides; ++x) {
+                unsigned a = first + y * (sides + 1) + x, b = a + sides + 1;
+                idx.insert(idx.end(), {a, b, a + 1, a + 1, b, b + 1});
+            }
     }
 };
 }
 
-bool buildAnatomyMesh(Mesh& mesh,int part,bool low) {
-    Builder b{{},{},low ? 10 : 20,low ? 8 : 14};
-    const glm::vec3 muscle(.32f,.34f,.36f),bone(.39f,.40f,.40f),dark(.085f,.09f,.095f);
-    auto form=[&](glm::vec3 p,glm::vec3 r,glm::vec3 c) { b.ellipsoid(p,r,c); };
-    switch(part) {
+// Xbot-inspired articulated humanoid: matte dark-olive/slate tactical shell
+// paired with high-contrast charcoal-metallic joint spheres so every bending
+// shoulder, elbow, wrist, hip, knee, and ankle reads clearly in motion.
+bool buildAnatomyMesh(Mesh& mesh, int part, bool low) {
+    Builder b{{}, {}, low ? 10 : 18, low ? 8 : 12};
+    const glm::vec3 shell(0.18f, 0.21f, 0.17f);    // matte tactical olive-slate plating
+    const glm::vec3 trim(0.24f, 0.26f, 0.23f);     // lighter chest/limb armor accents
+    const glm::vec3 joint(0.055f, 0.060f, 0.068f); // dark metallic mechanical joints
+    const glm::vec3 visor(0.035f, 0.045f, 0.055f); // glossy dark helmet visor
+    const glm::vec3 glove(0.075f, 0.080f, 0.075f); // tactical dark gloves/boots
+
+    switch (part) {
     case Renderer::PART_TORSO:
-        b.tapered({.43f,.38f},{.60f,.47f},muscle);
+        b.tube({0.40f, 0.34f}, {0.50f, 0.42f}, {0.58f, 0.44f}, 0.98f, shell, 0.05f);
+        b.ellipsoid({0.0f, 0.14f, 0.12f}, {0.48f, 0.25f, 0.35f}, trim, 0.07f);    // chest plate
+        b.ellipsoid({0.0f, 0.10f, -0.14f}, {0.42f, 0.25f, 0.28f}, trim, 0.06f);   // back plate
+        for (float s : {-1.0f, 1.0f})
+            b.ellipsoid({s * 0.56f, 0.36f, 0.0f}, {0.22f, 0.17f, 0.24f}, joint, 0.24f); // shoulder sockets
+        b.ellipsoid({0.0f, -0.46f, 0.0f}, {0.38f, 0.15f, 0.32f}, joint, 0.24f);   // waist joint
         break;
     case Renderer::PART_PELVIS:
-        b.tapered({.48f,.43f},{.43f,.38f},muscle*.92f,1.2f);
+        b.tube({0.46f, 0.40f}, {0.48f, 0.42f}, {0.42f, 0.36f}, 1.15f, shell * 0.90f, 0.05f);
+        b.ellipsoid({0.0f, 0.05f, 0.0f}, {0.49f, 0.24f, 0.42f}, joint, 0.20f);    // tactical belt
+        for (float s : {-1.0f, 1.0f})
+            b.ellipsoid({s * 0.32f, -0.42f, 0.0f}, {0.25f, 0.24f, 0.26f}, joint, 0.26f); // hip joints
         break;
     case Renderer::PART_HEAD:
-        b.tapered({.32f,.32f},{.39f,.38f},muscle);
-        form({0,-.03f,.38f},{.045f,.10f,.075f},bone);
-        for(float side:{-1.0f,1.0f}) {
-            form({side*.41f,-.02f,0},{.075f,.16f,.10f},bone);
-            form({side*.16f,.08f,.374f},{.085f,.035f,.042f},dark);
-        }
+        b.ellipsoid({0.0f, 0.04f, 0.0f}, {0.39f, 0.44f, 0.42f}, trim, 0.09f);     // helmet cranium
+        b.ellipsoid({0.0f, -0.22f, 0.06f}, {0.30f, 0.24f, 0.34f}, shell, 0.06f);  // jaw guard
+        b.ellipsoid({0.0f, 0.06f, 0.30f}, {0.30f, 0.14f, 0.16f}, visor, 0.45f);   // dark visor
+        for (float s : {-1.0f, 1.0f})
+            b.ellipsoid({s * 0.39f, 0.0f, -0.02f}, {0.08f, 0.14f, 0.12f}, joint, 0.22f); // ear cups
         break;
     case Renderer::PART_NECK:
-        form({0,0,0},{.42f,.60f,.40f},muscle);
+        b.tube({0.34f, 0.34f}, {0.32f, 0.32f}, {0.34f, 0.34f}, 1.0f, joint, 0.22f);
         break;
     case Renderer::PART_ARM:
-        b.tapered({.47f,.43f},{.33f,.33f},muscle);
-        form({0,-.43f,0},{.40f,.12f,.40f},bone);
-        form({0,.40f,0},{.32f,.13f,.32f},bone);
+        b.ellipsoid({0.0f, -0.44f, 0.0f}, {0.44f, 0.16f, 0.44f}, joint, 0.28f);   // shoulder joint
+        b.tube({0.42f, 0.40f}, {0.39f, 0.38f}, {0.32f, 0.32f}, 0.88f, shell, 0.05f);
+        b.ellipsoid({0.0f, 0.44f, 0.0f}, {0.34f, 0.14f, 0.34f}, joint, 0.28f);    // elbow joint
         break;
     case Renderer::PART_FOREARM:
-        b.tapered({.40f,.38f},{.25f,.26f},muscle);
-        form({0,.43f,0},{.25f,.10f,.25f},bone);
+        b.tube({0.36f, 0.35f}, {0.33f, 0.32f}, {0.24f, 0.24f}, 0.88f, trim, 0.06f);
+        b.ellipsoid({0.0f, 0.44f, 0.0f}, {0.25f, 0.11f, 0.25f}, joint, 0.26f);    // wrist joint
         break;
     case Renderer::PART_LEG:
-        b.tapered({.48f,.46f},{.32f,.33f},muscle);
-        form({0,.42f,.12f},{.31f,.12f,.30f},bone);
+        b.tube({0.46f, 0.46f}, {0.43f, 0.44f}, {0.33f, 0.34f}, 0.90f, shell, 0.05f);
+        b.ellipsoid({0.0f, 0.44f, 0.04f}, {0.34f, 0.14f, 0.34f}, joint, 0.28f);   // knee joint
         break;
     case Renderer::PART_SHIN:
-        b.tapered({.35f,.38f},{.23f,.24f},muscle);
-        form({0,.43f,0},{.23f,.10f,.23f},bone);
+        b.tube({0.34f, 0.35f}, {0.36f, 0.38f}, {0.24f, 0.25f}, 0.90f, trim, 0.06f);
+        b.ellipsoid({0.0f, 0.44f, 0.0f}, {0.25f, 0.11f, 0.25f}, joint, 0.26f);    // ankle joint
         break;
     case Renderer::PART_FOOT:
-        b.tapered({.42f,.20f},{.38f,.20f},muscle*.9f);
+        b.tube({0.38f, 0.24f}, {0.40f, 0.26f}, {0.34f, 0.20f}, 0.95f, glove, 0.10f);
+        b.ellipsoid({0.0f, 0.34f, 0.02f}, {0.34f, 0.22f, 0.20f}, glove, 0.12f);   // boot toe
         break;
     case Renderer::PART_HAND:
-        form({0,0,-.08f},{.34f,.43f,.28f},muscle);
-        for(int finger=0;finger<4;++finger)
-            form({-.27f+finger*.18f,-.10f,.19f},{.105f,.29f,.20f},bone);
-        form({-.36f,.16f,.06f},{.14f,.21f,.16f},bone);
+        b.ellipsoid({0.0f, 0.0f, -0.06f}, {0.34f, 0.42f, 0.26f}, glove, 0.10f);
+        for (int finger = 0; finger < 4; ++finger)
+            b.ellipsoid({-0.26f + finger * 0.17f, -0.10f, 0.18f}, {0.10f, 0.28f, 0.18f}, glove * 1.15f, 0.12f);
+        b.ellipsoid({-0.35f, 0.15f, 0.06f}, {0.13f, 0.20f, 0.15f}, glove * 1.15f, 0.12f);
         break;
-    default:return false;
+    default:
+        return false;
     }
-    return mesh.create(b.v.data(),b.v.size(),b.idx.data(),b.idx.size(),true,false,true);
+    return mesh.create(b.v.data(), b.v.size(), b.idx.data(), b.idx.size(), true, false, true);
 }

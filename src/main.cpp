@@ -559,6 +559,9 @@ int main() {
             if (getenv("FPS_CROUCH")) input.state.crouch = true;
             if (const char* move = getenv("FPS_MOVE")) {
                 input.state.w      = strchr(move, 'w') != nullptr;
+                input.state.a      = strchr(move, 'a') != nullptr;
+                input.state.d      = strchr(move, 'd') != nullptr;
+                input.state.s      = strchr(move, 'b') != nullptr;
                 input.state.sprint = strchr(move, 's') != nullptr;
                 input.state.jump   = strchr(move, 'j') != nullptr && int(gameTime * 1.5f) % 2 == 0;
                 input.state.crouch |= strchr(move, 'c') != nullptr;

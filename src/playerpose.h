@@ -88,16 +88,19 @@ inline int buildPlayerPose(const glm::vec3& pos, float yaw, float pitch, float l
     // Spine pose: lean roll on the torso, a little aim tilt on the neck. Limb-bone
     // localRots stay at rest — the limbs are IK'd below; we only read their joint
     // positions as anchors.
+    const float poseYaw = (anim && anim->hasBodyYaw) ? anim->bodyYaw : yaw;
+    const float aimTwist = glm::radians(-wrapAngleDeg(yaw - poseYaw));
     float la = lean * glm::radians(LEAN_ANGLE_DEG) + L.torsoRoll;
     const bool unarmed=anim && anim->unarmed;
     const bool rifle=weaponId==WEP_KAR98 && !unarmed;
     float rifleTwist=rifle ? glm::radians(-35.0f)*(.6f+.4f*ads) : 0;
+    skel.bones[BONE_PELVIS].localRot = glm::angleAxis(L.pelvisRoll, glm::vec3(0, 0, 1));
     skel.bones[BONE_NECK].jointOffset=glm::vec3(0,.44f,0)+
         (rifle ? glm::vec3(-.065f,-.025f,.08f)*ads : glm::vec3(0));
-    skel.bones[BONE_TORSO].localRot = glm::angleAxis(L.torsoYaw+rifleTwist, glm::vec3(0, 1, 0))
-                                    * glm::angleAxis(la, glm::vec3(0, 0, 1))
+    skel.bones[BONE_TORSO].localRot = glm::angleAxis(L.torsoYaw + rifleTwist + aimTwist * 0.65f, glm::vec3(0, 1, 0))
+                                    * glm::angleAxis(la - L.pelvisRoll, glm::vec3(0, 0, 1))
                                     * glm::angleAxis(L.torsoPitch, glm::vec3(1, 0, 0));
-    skel.bones[BONE_NECK].localRot  = glm::angleAxis(L.headYaw*(1-ads) - L.torsoYaw - rifleTwist, glm::vec3(0, 1, 0))
+    skel.bones[BONE_NECK].localRot  = glm::angleAxis(L.headYaw*(1-ads) - L.torsoYaw - rifleTwist + aimTwist * 0.35f, glm::vec3(0, 1, 0))
                                     * glm::angleAxis(glm::radians(-pitch)*glm::mix(.5f,1.0f,ads) + L.headPitch*(1-ads) - L.torsoPitch, glm::vec3(1, 0, 0))
                                     * glm::angleAxis(glm::radians(rifle ? 8.0f : -12.0f) * glm::clamp(ads, 0.0f, 1.0f), glm::vec3(0, 0, 1));
 
@@ -106,7 +109,7 @@ inline int buildPlayerPose(const glm::vec3& pos, float yaw, float pitch, float l
     // the knees naturally instead of vertically shrinking the whole skeleton.
     float pelvisY = 0.95f - (STAND_HEIGHT - CROUCH_HEIGHT) * crouchT;
     glm::mat4 root = glm::translate(glm::mat4(1.0f), pos)
-                   * glm::rotate(glm::mat4(1.0f), 1.5707963f - glm::radians(yaw), glm::vec3(0, 1, 0))
+                   * glm::rotate(glm::mat4(1.0f), 1.5707963f - glm::radians(poseYaw), glm::vec3(0, 1, 0))
                    * glm::translate(glm::mat4(1.0f), glm::vec3(0, pelvisY, 0) + L.pelvis);
     skel.computeWorld(root);
 
@@ -177,8 +180,14 @@ inline int buildPlayerPose(const glm::vec3& pos, float yaw, float pitch, float l
     glm::quat holdRot = glm::slerp(glm::quat_cast(glm::mat3(hipHold)), glm::quat_cast(glm::mat3(adsHold)), adsT);
     glm::vec3 holdPos = glm::mix(glm::vec3(hipHold[3]), glm::vec3(adsHold[3]), adsT);
     float recoil = anim ? anim->recoil : 0.0f;
+    float sprintCant = (anim && !unarmed) ? anim->sprint * (1.0f - adsT) : 0.0f;
+    glm::mat4 sprintMat = sprintCant > 0.001f
+        ? glm::translate(glm::mat4(1.0f), glm::vec3(-0.04f, -0.05f, 0.02f) * sprintCant)
+          * glm::rotate(glm::mat4(1.0f), glm::radians(-34.0f) * sprintCant, glm::vec3(0, 1, 0))
+          * glm::rotate(glm::mat4(1.0f), glm::radians(14.0f) * sprintCant, glm::vec3(1, 0, 0))
+        : glm::mat4(1.0f);
     float freeMotion=rifle ? 1-adsT : 1;
-    glm::mat4 hold = glm::translate(glm::mat4(1.0f), holdPos) * glm::mat4_cast(holdRot)
+    glm::mat4 hold = glm::translate(glm::mat4(1.0f), holdPos) * glm::mat4_cast(holdRot) * sprintMat
                    * glm::translate(glm::mat4(1.0f), freeMotion*(bob * (0.3f * adsT) + glm::vec3(0, 0, -0.08f * recoil)));
     if(rifle && adsT>0) {
         // Put the mannequin's right eye on the actual iron-sight axis.
@@ -253,15 +262,18 @@ inline int buildPlayerPose(const glm::vec3& pos, float yaw, float pitch, float l
     // joint at -0.09), so standing legs are straight. Lowering the pelvis for crouch
     // makes the fixed-length thigh and shin fold at the knee. ---
     const float thighLen = 0.43f, shinLen = 0.43f;
-    const float yr  = glm::radians(yaw);
+    const float yr  = glm::radians(poseYaw);
     const glm::vec3 fwd = {cosf(yr), 0.0f, sinf(yr)};
+    const glm::vec3 pelvisLeft = {sinf(yr), 0.0f, -cosf(yr)};
     auto leg = [&](int hipBone, float ph, float lead) {
         glm::vec3 hip = glm::vec3(skel.world[hipBone][3]);
         glm::vec3 foot=footTarget(hip,ph,lead);
         glm::vec3 reach=foot-hip;
         if(glm::length(reach)>thighLen+shinLen-.001f)
             foot=hip+glm::normalize(reach)*(thighLen+shinLen-.001f);
-        glm::vec3 knee = ikJoint(hip, foot, thighLen, shinLen, fwd);
+        // Knee tracks pelvis facing with slight outward natural angle (never caves inward).
+        glm::vec3 kneeHint = glm::normalize(fwd + pelvisLeft * (lead * 0.18f));
+        glm::vec3 knee = ikJoint(hip, foot, thighLen, shinLen, kneeHint);
         poseSegment(hip, knee, 0.20f, POSE_LEG, out, n);               // thigh
         poseSegment(knee, foot, 0.18f, POSE_LEG, out, n);              // shin
         glm::vec3 footForward=anim && anim->planted ? anim->footForward[lead>0 ? 0 : 1] : fwd;

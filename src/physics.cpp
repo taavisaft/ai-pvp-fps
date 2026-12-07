@@ -227,23 +227,27 @@ void movePlayer(Player& p, const InputState& in, float dt) {
     float fromY    = p.pos.y;
     bool  grounded = fromY <= supportHeight(p, fromY) + 0.001f;
 
-    // horizontal: full control on the ground; in the air keep takeoff momentum
+    // horizontal: weighty ground accel/decel with normalized diagonals and forward-only sprint
     if (grounded) {
-        float speed = in.crouch ? CROUCH_SPEED : in.sprint ? SPRINT_SPEED : MOVE_SPEED;
-        glm::vec3 vel(0.0f);
-        if (in.w) vel += forward;
-        if (in.s) vel -= forward;
-        if (in.a) vel -= right;
-        if (in.d) vel += right;
-        vel *= speed;
-        p.pos.x += vel.x * dt;
-        p.pos.z += vel.z * dt;
-        p.airVX  = vel.x;          // remember in case we leave the ground this tick
-        p.airVZ  = vel.z;
-    } else {
-        p.pos.x += p.airVX * dt;
-        p.pos.z += p.airVZ * dt;
+        glm::vec3 wish(0.0f);
+        if (in.w) wish += forward;
+        if (in.s) wish -= forward;
+        if (in.a) wish -= right;
+        if (in.d) wish += right;
+        float wishLen = glm::length(wish);
+        bool canSprint = in.sprint && in.w && !in.s && !in.crouch;
+        float speed = in.crouch ? CROUCH_SPEED : canSprint ? SPRINT_SPEED : MOVE_SPEED;
+        if (in.s && !in.w) speed *= 0.75f;
+        else if (!in.w && !in.s && (in.a || in.d)) speed *= 0.88f;
+        glm::vec3 target = (wishLen > 1e-4f) ? (wish / wishLen) * speed : glm::vec3(0.0f);
+        float rate = wishLen > 1e-4f ? 16.0f : 13.0f;
+        float blend = fminf(1.0f, rate * dt);
+        p.airVX += (target.x - p.airVX) * blend;
+        p.airVZ += (target.z - p.airVZ) * blend;
+        if (p.airVX * p.airVX + p.airVZ * p.airVZ < 1e-4f && wishLen < 1e-4f) p.airVX = p.airVZ = 0.0f;
     }
+    p.pos.x += p.airVX * dt;
+    p.pos.z += p.airVZ * dt;
 
     // vertical: jump only when grounded, then integrate gravity
     if (in.jump && grounded) p.velY = JUMP_SPEED;

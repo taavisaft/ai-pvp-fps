@@ -31,20 +31,24 @@ struct FootPlants {
         previousBody=body;
         if(!valid) return;
         float stance=glm::mix(.54f,.34f,run);
-        float stride=cycle*.5f*stance;
+        float lat = speed > .05f ? fabsf(glm::dot(direction, left)) : 0.0f;
+        float stride = cycle * .5f * stance * glm::mix(1.0f, 0.22f, lat);
+        float hipHalf = glm::mix(0.11f, 0.14f, lat);
         for(int side=0;side<2;++side) {
             FootStep& f=feet[side];
             float c=phase/6.2831853f+side*.5f;c-=floorf(c);
             bool swing=c>=stance;
-            glm::vec3 home=body+left*(side ? -.10f : .10f);
+            glm::vec3 home=body+left*(side ? -hipHalf : hipHalf);
             home.y=terrainHeight(home.x,home.z)+.025f;
+            float latLag = fabsf(glm::dot(home - f.point, left));
+            bool overSplit = speed > .15f && lat > .5f && latLag > .34f && !feet[1 - side].moving;
             bool settle=speed<.15f && glm::length(glm::vec2(home.x-f.point.x,home.z-f.point.z))>.08f;
-            if(!f.moving && ((speed>.15f && swing && !f.wasSwing) ||
+            if(!f.moving && ((speed>.15f && ((swing && !f.wasSwing) || overSplit)) ||
                (settle && !feet[1-side].moving))) {
                 f.start=f.point;
                 f.startForward=f.forward;f.goalForward=forward;
-                f.duration=speed>.15f ? glm::clamp((1-c)*cycle/speed,.10f,.50f) : .24f;
-                f.goal=speed>.15f ? home+velocity*f.duration+direction*stride : home;
+                f.duration=speed>.15f ? glm::clamp((1-c)*cycle/speed,.09f,.45f) : .22f;
+                f.goal=speed>.15f ? home + velocity * f.duration + direction * stride : home;
                 f.goal.y=terrainHeight(f.goal.x,f.goal.z)+.025f;
                 f.age=0;f.moving=true;
             }
