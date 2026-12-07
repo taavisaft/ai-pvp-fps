@@ -84,7 +84,7 @@ int main() {
     }
     // Broad walkable hills retain low fields and the pond basin.
     float fieldMin=100, fieldMax=-100, fieldGrade=0;
-    for(int z=-1024;z<=1024;z+=16) for(int x=-1024;x<=1024;x+=16) {
+    for(int z=-4000;z<=4000;z+=16) for(int x=-4000;x<=4000;x+=16) {
         if(x*x+z*z<220*220) continue;
         float h=terrainHeight((float)x,(float)z);
         CHECK(std::isfinite(h));
@@ -93,13 +93,15 @@ int main() {
         float gz=terrainHeight((float)x,z+1.0f)-h;
         fieldGrade=fmaxf(fieldGrade,sqrtf(gx*gx+gz*gz));
     }
-    CHECK(fieldMax-fieldMin>150 && fieldMax-fieldMin<180);
-    CHECK(fieldGrade<.45f);
+    CHECK(fieldMax-fieldMin>285 && fieldMax-fieldMin<320);
+    CHECK(fieldGrade<.58f);
     std::printf("training relief %.2f m, max sampled grade %.3f\n",fieldMax-fieldMin,fieldGrade);
-    CHECK(terrainHeight(TRAINING_OVERLOOK_X,TRAINING_OVERLOOK_Z)-terrainHeight(0,300)>90);
-    CHECK(terrainHeight(-780,-220)>140);
-    CHECK(terrainHeight(-780,580)>140);
-    CHECK(terrainHeight(850,-450)>125);
+    CHECK(terrainHeight(TRAINING_OVERLOOK_X,TRAINING_OVERLOOK_Z)-terrainHeight(0,300)>160);
+    CHECK(terrainHeight(-780,-220)>200);
+    CHECK(terrainHeight(-780,580)>200);
+    CHECK(terrainHeight(850,-450)>200);
+    CHECK(terrainHeight(-2440,900)-terrainHeight(0,900)>240);
+    CHECK(terrainHeight(2420,-1380)-terrainHeight(0,-1380)>240);
     CHECK(terrainHeight(0,-450)<20);
     // Ground-level view across 1.46 km of valley remains unobstructed by terrain.
     float overlookEye=terrainHeight(TRAINING_OVERLOOK_X,TRAINING_OVERLOOK_Z)+1.7f;

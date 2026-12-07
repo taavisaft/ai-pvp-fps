@@ -14,16 +14,25 @@ constexpr float TRAINING_OVERLOOK_X=-650.0f, TRAINING_OVERLOOK_Z=460.0f;
 constexpr float TRAINING_FOREST_THRESHOLD=.543f;
 inline float trainingRidge(float x,float z,float cx,float cz,float rx,float rz) {
     float dx=(x-cx)/rx,dz=(z-cz)/rz;
-    return 1-lobbySmooth(0,1,sqrtf(dx*dx+dz*dz));
+    float distSq=dx*dx+dz*dz;
+    return distSq>=1 ? 0 : 1-lobbySmooth(0,1,sqrtf(distSq));
 }
 inline float trainingLandscapeHeight(float x,float z) {
     // Two kilometre-scale ridges frame the open central valley.
     float h=8.0f+4.0f*terrValueNoise(x*.0035f+7,z*.0035f-2);
     h+=1.2f*sinf(x*.005f+z*.003f)*sinf(z*.006f+.4f);
     h+=170*trainingRidge(x,z,-780,180,750,1500);
-    h+=125*trainingRidge(x,z,850,-450,700,1100);
+    h+=95*trainingRidge(x,z,-930,180,x<-930 ? 880 : 440,1600);
+    h+=195*trainingRidge(x,z,850,-450,700,1250);
     float outer=lobbySmooth(1024,1800,fmaxf(fabsf(x),fabsf(z)));
-    if(outer>0) h+=outer*70.0f*terrValueNoise(x*.0014f-21,z*.0014f+39);
+    if(outer>0) {
+        // Offset the outer ridges so their saddles open onto different valleys.
+        float west=208*trainingRidge(x,z,-2440,900,1200,2050)
+                  +155*trainingRidge(x,z,-2540,-2450,1200,1350);
+        float east=235*trainingRidge(x,z,2420,-1380,1250,2000)
+                  +175*trainingRidge(x,z,2490,2100,1200,1400);
+        h+=outer*(west+east+105*terrValueNoise(x*.0011f-21,z*.0011f+39));
+    }
     float r=trainingPondRadius(x,z);
     float basin=1-lobbySmooth(1.5f,3.5f,r);
     h=h*(1-basin)+(6.3f+2.2f*(r-1.0f)+.12f*(h-12.0f))*basin;

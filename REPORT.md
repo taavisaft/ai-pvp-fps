@@ -4,7 +4,7 @@
 - Status: active
 - Summary: From-scratch C++17/SDL2/OpenGL 16-player FPS with an 8×8 km offline training lobby.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: 8×8 km offline lobby, 40.01% forest biome coverage, 429,351 trees. All 23 tests passed. Medium at 2560×1440 averaged 31.38 ms at the canopy view (was 20.92 ms) and 40.07 ms in the outer forest.
+- Done: Raised the offline ridges to 298 m sampled relief and archived six terrain references. Forest biome coverage is 40.01%. All 23 tests passed. Medium at 2560×1440 averaged 32.03 ms at the canopy view (was 31.38 ms).
 - Next: Profile distant forest rendering and test canopy patches.
 - Blockers: none
 - Needs me: none
