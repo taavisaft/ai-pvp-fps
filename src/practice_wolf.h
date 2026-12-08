@@ -17,6 +17,8 @@ public:
     void reset(const glm::vec3& spawn);
     void tick(float dt, const Player& player, PracticePrey* prey = nullptr);
     glm::vec3 position() const { return root; }
+    bool alive() const { return body.state != QuadrupedBody::Dead; }
+    glm::vec3 muzzlePosition() const { return body.p[QuadrupedGait::Muzzle]; }
     bool chasing() const { return mode == Chase || mode == Lunge || mode == Hold; }
     void draw(Renderer& renderer, const Frustum& frustum, bool debug) const;
     static const char* modeName(Mode mode);

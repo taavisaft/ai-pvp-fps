@@ -40,7 +40,15 @@ int main() {
         ++failures;
     if (!press(SDLK_t, input, camera, prompt) || input.teleportRequested) ++failures;
     if (!press(SDLK_i, input, camera, prompt) || input.engineInfoToggle) ++failures;
+    if (!press(SDLK_y, input, camera, prompt) || input.wolfCallRequested) ++failures;
     prompt.close();
+    if (!press(SDLK_y, input, camera, prompt) || !input.wolfCallRequested) ++failures;
+    SDL_Event shifted{}; shifted.type=SDL_KEYDOWN; shifted.key.keysym.sym=SDLK_y; shifted.key.keysym.mod=KMOD_SHIFT;
+    SDL_PushEvent(&shifted);
+    pollInput(input, camera, &prompt, nullptr);
+    if (!input.spatialAudioTestRequested || input.wolfCallRequested) ++failures;
+    pollInput(input, camera, &prompt, nullptr);
+    if (input.wolfCallRequested || input.spatialAudioTestRequested) ++failures;
     if (!press(SDLK_i, input, camera, prompt) || !input.engineInfoToggle) ++failures;
     pollInput(input, camera, &prompt, nullptr);
     if (input.engineInfoToggle) ++failures;

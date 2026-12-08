@@ -5,6 +5,7 @@
 #include "nature_preview.h"
 
 constexpr int TRAINING_TREE_TYPES=17;
+constexpr int TRAINING_IMPORTED_SPRUCE=8;
 inline constexpr const char* TRAINING_TREE_NAMES[]={
     "full-spruce","narrow-spruce","drooping-spruce","high-crown-spruce",
     "ash","birch","oak","pine","imported-spruce","imported-spruce-243",

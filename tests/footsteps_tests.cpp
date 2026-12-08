@@ -1,12 +1,89 @@
 #include "footsteps.h"
 #include "footstep_sound.h"
 #include "audio.h"
+#include "audio_mixer.h"
+#include "audio_spatial.h"
 #include "physics.h"
 #include <SDL.h>
 #include <cstdio>
 
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "%d: %s\n", __LINE__, #x); ++failures; } } while (0)
+
+static void checkDirectionalMixer() {
+    SDL_PauseAudioDevice(audioMixer::device, 1);
+    const glm::vec3 up(0,1,0), forward(0,0,-1);
+    AudioListener listener;
+    auto front = audioDirection(listener, {0,0,-8}, 60, 1);
+    auto back = audioDirection(listener, {0,0,8}, 60, 1);
+    auto above = audioDirection(listener, {0,8,0}, 60, 1);
+    auto below = audioDirection(listener, {0,-8,0}, 60, 1);
+    CHECK(front.delay[0] == 0 && front.delay[1] == 0);
+    CHECK(back.damping[0] > front.damping[0] && above.notchMiddle[0] > below.notchMiddle[0]);
+    CHECK(audioDirection(listener, {0,0,61}, 60, 1).gain[0] == 0);
+
+    float buffer[512*2]{};
+    auto mix = [&] { audioMixer::render(nullptr, reinterpret_cast<Uint8*>(buffer), sizeof(buffer)); };
+    auto energy = [&](int ear) {
+        float sum = 0;
+        for (int i=256; i<512; ++i) sum += fabsf(buffer[2*i+ear]);
+        return sum;
+    };
+    auto& testSound = audioMixer::sounds[SND_DRYFIRE];
+    testSound.assign(2048, .25f);
+    audioMixer::reset();
+    audioSetListener({}, forward, up);
+    audioPlay(SND_DRYFIRE);
+    mix();
+    CHECK(buffer[0] == .25f && buffer[0] == buffer[1]);
+
+    audioMixer::reset();
+    audioSetListener({}, forward, up);
+    audioPlayAt(SND_DRYFIRE, {8,0,0});
+    mix();
+    CHECK(buffer[0] == 0 && buffer[1] > .1f && energy(1) > energy(0));
+    audioSetListener({}, -forward, up);
+    mix();
+    CHECK(energy(0) > 1.2f*energy(1)); // A live voice follows listener rotation.
+
+    audioMixer::reset();
+    audioSetListener({}, forward, up);
+    audioPlayAt(SND_WOLF_CALL, {12,0,0});
+    for (int i=0; i<32; ++i) mix();
+    CHECK(energy(1) > 1.2f*energy(0) && energy(1) > .01f);
+    audioSetListener({}, -forward, up);
+    mix();
+    CHECK(energy(0) > 1.2f*energy(1));
+
+    auto toneEnergy = [&](float hz, glm::vec3 position) {
+        audioMixer::reset();
+        audioSetListener({}, forward, up);
+        for (size_t i = 0; i < testSound.size(); ++i)
+            testSound[i] = .25f * sinf(6.283185307f * hz * i / AUDIO_SAMPLE_RATE);
+        audioPlayAt(SND_DRYFIRE, position);
+        mix();
+        mix();
+        return energy(0);
+    };
+    CHECK(toneEnergy(5400, {0,-8,0}) < .3f * toneEnergy(5400, {0,8,0}));
+    CHECK(toneEnergy(10200, {0,8,0}) < .3f * toneEnergy(10200, {0,-8,0}));
+    CHECK(toneEnergy(4300, {0,0,8}) < .75f * toneEnergy(4300, {0,0,-8}));
+
+    audioMixer::reset();
+    glm::vec3 eye(0, terrainHeight(0,45)+EYE_HEIGHT, 45);
+    audioSetListener(eye, forward, up);
+    GameState game{};
+    game.usedMask=3;
+    RemoteFootsteps steps;
+    for (int frame=0; frame<8; ++frame) {
+        float x=8+frame*.12f;
+        game.players[1].pos={x,terrainHeight(x,45),45};
+        steps.update(game, 0, eye, 1.0f/60);
+    }
+    mix();
+    CHECK(energy(1) > energy(0) && energy(1) > .01f);
+    audioMixer::reset();
+}
 
 int main() {
     setMap(MAP_LOBBY);
@@ -92,6 +169,7 @@ int main() {
             audioPlayFootstep(StepSurface::Gravel,.85f);
         }
         SDL_Delay(40);
+        checkDirectionalMixer();
         audio.shutdown();
     }
     SDL_Quit();

@@ -1,15 +1,15 @@
-#include "vegetation.h"
+#include "canopy_bake.h"
 #include "map.h"
-#include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
-void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
-    landscapeSun = sunDir;
-    const int side = gMapId == MAP_LOBBY ? 2048 : 1024;
-    const float half = gArenaHalf;
-    const float texel = 2.0f * half / side;
+static void bakeCanopyCpu(const std::vector<Vegetation::Tree>& trees, int side, float half,
+                          float texel, glm::vec2 away, float slope, std::vector<uint8_t>& pixels) {
     // RGBA8: R=canopy, G=farSun, B=conifer litter weight, A=trunk root-ring soil.
-    landscapePixels.assign((size_t)side * side * 4, 0);
+    pixels.assign((size_t)side * side * 4, 0);
     auto splat = [&](int channel, float cx, float cz, float radius, float strength) {
         float u = (cx + half) / texel, v = (cz + half) / texel, r = radius / texel + .75f;
         int x0 = std::max(0, (int)floorf(u - r)), x1 = std::min(side - 1, (int)ceilf(u + r));
@@ -18,21 +18,16 @@ void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
             float dx = x + .5f - u, dz = z + .5f - v;
             float t = std::min(1.0f, std::max(0.0f, (sqrtf(dx * dx + dz * dz) / r - .35f) / .65f));
             uint8_t value = (uint8_t)(255.0f * strength * (1 - t * t * (3 - 2 * t)));
-            uint8_t& pixel = landscapePixels[((size_t)z * side + x) * 4 + channel];
+            uint8_t& pixel = pixels[((size_t)z * side + x) * 4 + channel];
             pixel = std::max(pixel, value);
         }
     };
-    glm::vec2 flat(sunDir.x, sunDir.z);
-    float flatLength = glm::length(flat);
-    glm::vec2 away = flatLength > .001f ? -flat / flatLength : glm::vec2(0);
-    float slope = std::max(sunDir.y, .08f) / std::max(flatLength, .001f);
-    for (const Tree& t : trees) {
-        float crown = t.scale * trainingTreeWidth(t.type) * .48f;
+    for (const auto& t : trees) {
+        float crown = canopyCrown(t);
         splat(0, t.pos.x, t.pos.z, crown, 1.0f);
         if (trainingConifer(t.type))
             splat(2, t.pos.x, t.pos.z, crown * 1.05f, 1.0f);
-        float rootR = std::max(1.2f, std::min(3.2f, t.scale * .16f));
-        splat(3, t.pos.x, t.pos.z, rootR, 1.0f);
+        splat(3, t.pos.x, t.pos.z, canopyRoot(t), 1.0f);
         float reach = std::min(t.scale / slope, 120.0f);
         for (float s = reach * .25f; s <= reach; s += texel * 1.5f) {
             float along = s / reach;
@@ -40,6 +35,51 @@ void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
                   crown * (1.0f - .35f * along), .85f - .45f * along);
         }
     }
+}
+
+void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
+    landscapeSun = sunDir;
+    const int side = gMapId == MAP_LOBBY ? 2048 : 1024;
+    const float half = gArenaHalf;
+    const float texel = 2.0f * half / side;
+    glm::vec2 flat(sunDir.x, sunDir.z);
+    float flatLength = glm::length(flat);
+    glm::vec2 away = flatLength > .001f ? -flat / flatLength : glm::vec2(0);
+    float slope = std::max(sunDir.y, .08f) / std::max(flatLength, .001f);
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+    landscapeMetal = false;
+#ifdef __APPLE__
+    const char* mode = std::getenv("FPS_METAL_CANOPY");
+    const bool verify = mode && std::strcmp(mode, "verify") == 0;
+    if (gMapId == MAP_LOBBY && (!mode || std::strcmp(mode, "0") != 0))
+        landscapeMetal = bakeMetalCanopy(trees, side, half, texel, away, slope, verify, landscapePixels);
+#endif
+    if (!landscapeMetal) bakeCanopyCpu(trees, side, half, texel, away, slope, landscapePixels);
+    if (std::getenv("FPS_CANOPY_PROFILE")) {
+        const double ms = std::chrono::duration<double, std::milli>(Clock::now()-start).count();
+        std::printf("[canopy] %s %dx%d, %zu trees, %.2f ms\n",
+                    landscapeMetal ? "Metal" : "CPU", side, side, trees.size(), ms);
+    }
+#ifdef __APPLE__
+    if (verify && landscapeMetal) {
+        std::vector<uint8_t> reference;
+        bakeCanopyCpu(trees, side, half, texel, away, slope, reference);
+        unsigned peakError=0;
+        size_t differing=0;
+        for (size_t i=0; i<reference.size(); ++i) {
+            unsigned error=unsigned(std::abs(int(reference[i])-int(landscapePixels[i])));
+            peakError=std::max(peakError,error);
+            differing+=error!=0;
+        }
+        std::printf("[canopy] atlas verification: %zu / %zu bytes differ, max delta %u%s\n",
+                    differing, reference.size(), peakError, peakError>1 ? " (CPU fallback)" : "");
+        if (peakError>1) {
+            landscapePixels.swap(reference);
+            landscapeMetal=false;
+        }
+    }
+#endif
     if (!landscapeTex) {
         glGenTextures(1, &landscapeTex);
         glBindTexture(GL_TEXTURE_2D, landscapeTex);

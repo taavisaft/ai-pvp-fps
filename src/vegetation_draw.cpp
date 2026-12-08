@@ -150,20 +150,25 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
 }
 
 void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float time,
-                            const glm::mat4& lightSpace) {
+                            const glm::mat4& lightSpace, const glm::vec3& sunDir) {
     if (!placed) { buildTrees(); buildBushes(); buildTrunks(); buildRocks(); }
 
     bufBushShadow.clear();
+    spruceShadowImpostors.clear();
     for(auto& buf:natureShadow) buf.clear();
     for (SpeciesStaging* staging : {&speciesShadow, &speciesShadowLow})
         for (auto& buf : *staging) buf.clear();
     const float shadowDetail = treeFade0_ * .4f;
+    const bool useProxy = gMapId == MAP_LOBBY && shadowImpSh.program;
     bool anyTree = false;
     grid.forEachVisible(sunFr, [&](int i) {
         const Tree& t = trees[i];
         glm::vec3 d = t.pos - focus;
         float distanceSq = glm::dot(d, d);
-        pushTree(distanceSq < shadowDetail * shadowDetail && t.scale >= SHRUB_SCALE ? speciesShadow[t.type] : speciesShadowLow[t.type], t);
+        const float proxyDistance = 38.0f + t.yaw * (16.0f / 6.2831853f);
+        if (useProxy && t.type == TRAINING_IMPORTED_SPRUCE && distanceSq > proxyDistance * proxyDistance)
+            pushTree(spruceShadowImpostors, t);
+        else pushTree(distanceSq < shadowDetail * shadowDetail && t.scale >= SHRUB_SCALE ? speciesShadow[t.type] : speciesShadowLow[t.type], t);
         anyTree = true;
     });
     bushGrid.forEachVisible(sunFr, [&](int i) {
@@ -192,6 +197,22 @@ void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float 
     drawNaturePlants(true);
     drawTrunks(sunFr, focus, true);
     drawRocks(sunFr, focus, true);
+    if (!spruceShadowImpostors.empty()) {
+        const auto& mesh = trainingSpruce[TRAINING_IMPORTED_SPRUCE];
+        shadowImpSh.use();
+        shadowImpSh.setMat4(shadowImpSh.locLightSpace, lightSpace);
+        shadowImpSh.setVec3(shadowImpSh.locSunDir, sunDir);
+        glUniform2f(locShadowImpBounds, mesh.impostorRadius, mesh.impostorCenterY);
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_2D, mesh.impostorAlbedo);
+        glActiveTexture(GL_TEXTURE0);
+        glBindBuffer(GL_ARRAY_BUFFER, streamImp);
+        glBufferData(GL_ARRAY_BUFFER, spruceShadowImpostors.size() * sizeof(float),
+                     spruceShadowImpostors.data(), GL_STREAM_DRAW);
+        glBindVertexArray(vaoImp);
+        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, (GLsizei)(spruceShadowImpostors.size()/8));
+        glBindVertexArray(0);
+    }
     // Grass receives world shadows in the lit pass, but does not cast them.
 }
 

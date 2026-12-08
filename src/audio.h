@@ -16,7 +16,8 @@ enum SoundId {
     SND_DRYFIRE,
     SND_STEP_GRASS_0,
     SND_STEP_GRAVEL_0 = SND_STEP_GRASS_0 + 8,
-    SND_COUNT = SND_STEP_GRAVEL_0 + 8
+    SND_WOLF_CALL = SND_STEP_GRAVEL_0 + 8,
+    SND_COUNT
 };
 
 // Map a weapon id (WeaponId in weapon.h) to its gunshot sound.
@@ -30,11 +31,12 @@ struct Audio {
 // Start a one-shot sound on a free voice. Safe to call every frame.
 void audioPlay(SoundId id, float volume = 1.0f);
 
-// Position-aware helper for future 3D audio. For now this applies only distance
-// attenuation and forwards to the mono mixer.
-void audioPlayAt(SoundId id, const glm::vec3& sourcePos, const glm::vec3& listenerPos,
-                 const glm::vec3& listenerForward, float gain = 1.0f);
+// Set the listener pose before queuing world-space sound events.
+void audioSetListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up);
+void audioPlayAt(SoundId id, const glm::vec3& source, float gain = 1.0f);
 
 constexpr int FOOTSTEP_VARIANTS = 8;
+constexpr float POSITIONAL_STEP_RANGE = 32.0f;
 enum class StepSurface { Grass, Gravel, Solid };
 void audioPlayFootstep(StepSurface surface, float gain);
+void audioPlayFootstepAt(StepSurface surface, const glm::vec3& source, float gain);

@@ -23,7 +23,7 @@ void Renderer::drawVegetation(const Frustum& fr, const glm::vec3& eye) {
     if (noVeg) return;
     if (active == &depthShader) {
         // Sun pass (culling already off): near LOD0 trees cast shadows.
-        veg.drawShadow(fr, shadowFocus, frameTime, lightSpace);
+        veg.drawShadow(fr, shadowFocus, frameTime, lightSpace, sunDir);
         depthShader.use();
     } else {
         glDisable(GL_CULL_FACE);   // blades and cone skirts are two-sided

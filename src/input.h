@@ -23,6 +23,8 @@ struct FrameInput {
     bool runnersToggle    = false; // F6: offline crowd of random runners
     bool poseStudyToggle  = false; // F7: offline movement review
     bool teleportRequested = false; // T: random offline exploration location
+    bool wolfCallRequested = false;
+    bool spatialAudioTestRequested = false;
     bool mapToggle        = false; // M pressed this frame (full-screen map)
     bool hudToggle        = false; // J pressed this frame (hide/show whole HUD)
     bool engineInfoToggle = false; // I pressed this frame

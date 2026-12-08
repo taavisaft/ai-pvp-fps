@@ -1,4 +1,7 @@
 #include "renderer.h"
+#ifdef __APPLE__
+#include "canopy_bake.h"
+#endif
 #include "map.h"
 #include "stand_mesh.h"
 #include "player_mesh.h"
@@ -13,6 +16,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 bool Renderer::init(const char* title, int w, int h) {
+#ifdef __APPLE__
+    primeMetalCanopy();
+#endif
     if (!taigaTerrain.init()) return false;
     width = w;
     height = h;

@@ -101,11 +101,12 @@ void drawEngineInfo(Renderer& r, const HudState& hud, bool online) {
     snprintf(line, sizeof(line), "MAIN VIEW TREES  %d NEAR / %d LOW / %d IMPOSTOR",
              gVegStats.treesL0, gVegStats.treesL1, gVegStats.treesImp);
     row(line);
-    row("CHUNKED TERRAIN   STREAMED GRASS");
+    snprintf(line, sizeof(line), "CHUNKED TERRAIN   CANOPY BAKE  %s", r.veg.landscapeMetal ? "METAL" : "CPU");
+    row(line);
 
     section(3, "SIMULATION AND PLATFORM");
     row("C++17   GLM FOR VECTOR AND MATRIX MATH");
-    snprintf(line, sizeof(line), "SDL %u.%u.%u   WINDOW, INPUT AND AUDIO",
+    snprintf(line, sizeof(line), "SDL %u.%u.%u   WINDOW, INPUT, SPATIAL AUDIO",
              unsigned(specs.sdl.major), unsigned(specs.sdl.minor), unsigned(specs.sdl.patch));
     row(line);
     snprintf(line, sizeof(line), "CPU PHYSICS  %d HZ   SHARED WORLD", PHYS_HZ);

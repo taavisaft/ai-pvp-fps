@@ -47,6 +47,13 @@ bool Vegetation::init(const char* base, GLuint shadow) {
     if (!loadPair(meadowSh, base, "veg.vert", "meadow.frag")) return false;
     if (!loadPair(impSh, base, "veg_imp.vert", "veg_imp.frag")) return false;
     if (!loadPair(vegDepthSh, base, "veg_depth.vert", "veg_depth.frag")) return false;
+    const char* shadowProxy = getenv("FPS_SPRUCE_SHADOW_PROXY");
+    if ((!shadowProxy || strcmp(shadowProxy, "0") != 0) &&
+        loadPair(shadowImpSh, base, "veg_shadow_imp.vert", "veg_shadow_imp.frag")) {
+        shadowImpSh.use();
+        glUniform1i(glGetUniformLocation(shadowImpSh.program, "impTex"), 5);
+        locShadowImpBounds = glGetUniformLocation(shadowImpSh.program, "impBounds");
+    }
 
     char tp[600];
     snprintf(tp, sizeof(tp), "%stextures/bush_1.png", base);
@@ -283,6 +290,7 @@ void Vegetation::destroy() {
     meadowSh.destroy();
     impSh.destroy();
     vegDepthSh.destroy();
+    shadowImpSh.destroy();
     trees.clear();
     grid.clear();
     bushes.clear();

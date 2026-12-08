@@ -79,6 +79,7 @@ struct Vegetation {
     GLint locMeadowEye=-1, locMeadowRange=-1;
     GLuint landscapeTex=0;
     glm::vec3 landscapeSun{0};
+    bool landscapeMetal=false;
     std::vector<uint8_t> landscapePixels;
     void bakeLandscape(const glm::vec3& sunDir);
     void destroyLandscape();
@@ -94,12 +95,14 @@ struct Vegetation {
     Shader vegSh;        // instanced mesh vegetation (grass + tree LOD0/LOD1)
     Shader impSh;        // far-tree billboard impostors
     Shader vegDepthSh;   // instanced sun-depth pass (tree LOD0 shadow casters)
+    Shader shadowImpSh;
     // Custom uniforms not covered by Shader's standard cache:
     GLint locWind = -1, locRange = -1, locFadeIn = -1, locFadeOut = -1, locBake = -1;
     GLint locStableBroadleaf = -1;
     GLint locWindD = -1;                       // vegDepthSh windAmp
     GLint locImpBounds = -1, locImpFadeIn = -1, locImpFadeOut = -1;  // impSh
     GLint locImpLandscapeHalf = -1;
+    GLint locShadowImpBounds = -1;
     bool earlyTreeImpostors = false;
 
     // Geometry: shared vertex/index buffers; one VAO per (mesh, instance stream).
@@ -124,6 +127,7 @@ struct Vegetation {
     enum TrainingPass { TRAINING_L0, TRAINING_L1, TRAINING_SHADOW, TRAINING_SHADOW_LOW, TRAINING_IMPOSTOR };
     using SpeciesStaging=std::array<std::vector<float>,TRAINING_TREE_TYPES>;
     SpeciesStaging speciesL0, speciesL1, speciesImp, speciesShadow, speciesShadowLow, speciesShrub;
+    std::vector<float> spruceShadowImpostors;
     static constexpr float SHRUB_SCALE = 6.5f;
     void reserveTrainingStaging();
     void drawTrainingTreeStream(const SpeciesStaging& staging,TrainingPass pass);
@@ -174,7 +178,7 @@ struct Vegetation {
     void invalidate();                 // active map changed: drop placements/tiles
     void drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& eye);
     void drawShadow(const Frustum& sunFr, const glm::vec3& focus, float time,
-                    const glm::mat4& lightSpace);
+                    const glm::mat4& lightSpace, const glm::vec3& sunDir);
     void destroy();
 
     void buildTrees();

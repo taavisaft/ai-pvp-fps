@@ -4,8 +4,8 @@
 - Status: active
 - Summary: From-scratch C++17/SDL2/OpenGL 16-player FPS with an 8×8 km offline training lobby.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: I toggles an engine info overlay with system specs, live performance, rendering and simulation details. All 23 tests passed. Earlier: M1 Pro Metal forest benchmark and higher offline ridges.
-- Next: Profile real tree meshes and shadows, then test canopy patches in Metal.
+- Done: Strengthened rear and elevation cues with binaural filtering. Added Shift+Y to compare four source directions in the offline lobby. All 23 tests passed. Earlier: Y-triggered wolf howl and directional shots and footsteps.
+- Next: Profile the remaining spruce and elm shadow casters, then test canopy patches in Metal.
 - Blockers: none
 - Needs me: none
 - Revenue impact: none

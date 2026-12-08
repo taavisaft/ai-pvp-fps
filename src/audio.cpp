@@ -1,55 +1,24 @@
 #include "audio.h"
 #include "weapon.h"
+#include "audio_mixer.h"
+#include "audio_spatial.h"
 #include "footstep_sound.h"
 #include <SDL.h>
-#include <glm/geometric.hpp>
 #include <vector>
 #include <cmath>
 #include <cstdlib>
 
+namespace audioMixer {
+SDL_AudioDeviceID device = 0;
+std::vector<float> sounds[SND_COUNT];
+int stepCount[2]{};
+}
+
 namespace {
-
-constexpr int   SR        = 44100;   // sample rate, mono float32
-constexpr int   MAX_VOICE = 16;      // simultaneous sounds
-
-struct Voice {
-    const float* data   = nullptr;
-    int          len    = 0;
-    float        pos    = 0;
-    float        rate   = 1.0f;
-    float        vol    = 1.0f;
-    bool         active = false;
-};
-
-SDL_AudioDeviceID gDevice = 0;
-std::vector<float> gSounds[SND_COUNT];   // generated once at init
-Voice              gVoices[MAX_VOICE];
-int                gStepCount[2]{};
+constexpr int SR = AUDIO_SAMPLE_RATE;
 
 float randf() { return (float)rand() / (float)RAND_MAX; }
 float noise() { return randf() * 2.0f - 1.0f; }
-
-// Mix all active voices into the output buffer (called on the audio thread).
-void mixCallback(void*, Uint8* stream, int bytes) {
-    float* out = (float*)stream;
-    int    n   = bytes / (int)sizeof(float);
-    for (int i = 0; i < n; i++) out[i] = 0.0f;
-
-    for (Voice& v : gVoices) {
-        if (!v.active) continue;
-        for (int i = 0; i < n && v.pos < v.len; i++) {
-            int a = (int)v.pos, b = a+1 < v.len ? a+1 : a;
-            float f = v.pos-a;
-            out[i] += (v.data[a]+(v.data[b]-v.data[a])*f)*v.vol;
-            v.pos += v.rate;
-        }
-        if (v.pos >= v.len) v.active = false;
-    }
-    for (int i = 0; i < n; i++) {            // soft clamp
-        if (out[i] >  1.0f) out[i] =  1.0f;
-        if (out[i] < -1.0f) out[i] = -1.0f;
-    }
-}
 
 // --- synthesis ------------------------------------------------------------
 
@@ -139,6 +108,30 @@ void genRespawn(std::vector<float>& b) {
     }
 }
 
+void genWolfCall(std::vector<float>& b) {
+    constexpr float duration = 1.65f;
+    constexpr float tau = 2.0f * (float)M_PI;
+    b = makeBuffer(duration);
+    float phase = 0.0f;
+    float previousNoise = 0.0f;
+    uint32_t breathSeed = 0xc98e7651u;
+    for (size_t i = 0; i < b.size(); ++i) {
+        float t = (float)i / SR;
+        float u = t / duration;
+        float swell = sinf((float)M_PI * u);
+        float pitch = 275.0f + 245.0f * swell - 65.0f * u + 9.0f * sinf(tau * 5.2f * t);
+        phase += tau * pitch / SR;
+        float howl = .62f * sinf(phase) + .23f * sinf(2.0f * phase)
+                   + .10f * sinf(3.0f * phase) + .05f * sinf(4.0f * phase);
+        breathSeed ^= breathSeed << 13;
+        breathSeed ^= breathSeed >> 17;
+        breathSeed ^= breathSeed << 5;
+        float breath = (float)(breathSeed >> 16) / 32768.0f - 1.0f;
+        b[i] = .62f * swell * swell * howl + .20f * swell * (breath - .65f * previousNoise);
+        previousNoise = breath;
+    }
+}
+
 // --- WAV loading ----------------------------------------------------------
 
 // Load a WAV file and convert it to the mixer's format (mono float32 @ SR).
@@ -173,112 +166,61 @@ bool loadWav(const char* path, std::vector<float>& out) {
 } // namespace
 
 bool Audio::init() {
+    using namespace audioMixer;
     SDL_AudioSpec want{}, have{};
     want.freq     = SR;
     want.format   = AUDIO_F32SYS;
-    want.channels = 1;
+    want.channels = 2;
     want.samples  = 512;
-    want.callback = mixCallback;
+    want.callback = render;
 
-    gDevice = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
-    if (gDevice == 0) {
+    device = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
+    if (device == 0) {
         fprintf(stderr, "audio: %s (running silent)\n", SDL_GetError());
         return false;
     }
 
     // Real recorded gunshots; fall back to the synth if an asset is missing.
-    if (!loadWav("sounds/weapons/uzi.wav", gSounds[SND_SHOOT]))
-        genShoot(gSounds[SND_SHOOT]);
-    if (!loadWav("sounds/weapons/glock.wav", gSounds[SND_SHOOT_GLOCK]))
-        genShoot(gSounds[SND_SHOOT_GLOCK]);
-    genRifle(gSounds[SND_SHOOT_KAR98]);
-    genStep(gSounds[SND_STEP]);
+    if (!loadWav("sounds/weapons/uzi.wav", sounds[SND_SHOOT]))
+        genShoot(sounds[SND_SHOOT]);
+    if (!loadWav("sounds/weapons/glock.wav", sounds[SND_SHOOT_GLOCK]))
+        genShoot(sounds[SND_SHOOT_GLOCK]);
+    genRifle(sounds[SND_SHOOT_KAR98]);
+    genStep(sounds[SND_STEP]);
     for (int material = 0; material < 2; ++material) {
         int base = material ? SND_STEP_GRAVEL_0 : SND_STEP_GRASS_0;
-        int& count = gStepCount[material];
+        int& count = stepCount[material];
         count = 0;
         for (int variant = 0; variant < FOOTSTEP_VARIANTS; ++variant) {
             char path[128];
             snprintf(path, sizeof(path), "sounds/footsteps/%s_%02d.wav",
                      material ? "gravel" : "grass", variant+1);
-            auto& buffer = gSounds[base+count];
+            auto& buffer = sounds[base+count];
             if (loadWav(path, buffer) && !buffer.empty()) ++count;
         }
         if (!count) {
             for (int variant = 0; variant < FOOTSTEP_VARIANTS; ++variant)
-                buildFootstepFallback(gSounds[base+variant], material != 0, variant);
+                buildFootstepFallback(sounds[base+variant], material != 0, variant);
             count = FOOTSTEP_VARIANTS;
         }
     }
-    genDeath(gSounds[SND_DEATH]);
-    genRespawn(gSounds[SND_RESPAWN]);
-    genReload(gSounds[SND_RELOAD]);
-    genDryFire(gSounds[SND_DRYFIRE]);
+    genDeath(sounds[SND_DEATH]);
+    genRespawn(sounds[SND_RESPAWN]);
+    genReload(sounds[SND_RELOAD]);
+    genDryFire(sounds[SND_DRYFIRE]);
+    genWolfCall(sounds[SND_WOLF_CALL]);
 
-    SDL_PauseAudioDevice(gDevice, 0);   // start playback
+    SDL_PauseAudioDevice(device, 0);   // start playback
     return true;
 }
 
 void Audio::shutdown() {
-    if (gDevice) SDL_CloseAudioDevice(gDevice);
-    gDevice = 0;
-    for (Voice& v : gVoices) v = {};
-}
-
-static void playBuffer(SoundId id, float volume, float rate) {
-    if (gDevice == 0 || id < 0 || id >= SND_COUNT) return;
-    const std::vector<float>& buf = gSounds[id];
-    if (buf.empty()) return;
-
-    SDL_LockAudioDevice(gDevice);
-    Voice* slot = nullptr;
-    for (Voice& v : gVoices) {           // reuse a free voice, else steal the oldest-progress one
-        if (!v.active) { slot = &v; break; }
-    }
-    if (!slot) {
-        slot = &gVoices[0];
-        for (Voice& v : gVoices)
-            if (v.pos > slot->pos) slot = &v;
-    }
-    slot->data   = buf.data();
-    slot->len    = (int)buf.size();
-    slot->pos    = 0;
-    slot->rate   = rate;
-    slot->vol    = volume;
-    slot->active = true;
-    SDL_UnlockAudioDevice(gDevice);
-}
-
-void audioPlay(SoundId id, float volume) { playBuffer(id, volume, 1.0f); }
-
-void audioPlayFootstep(StepSurface surface, float gain) {
-    if (surface == StepSurface::Solid) { audioPlay(SND_STEP, gain); return; }
-    static uint32_t state = 0x6d2b79f5u;
-    static int previous[2] = {-1, -1};
-    state ^= state << 13; state ^= state >> 17; state ^= state << 5;
-    int material = surface == StepSurface::Gravel ? 1 : 0;
-    int count = gStepCount[material];
-    if (gDevice == 0 || count == 0) return;
-    int variant = count == 1 ? 0 : (int)(state % (count-1));
-    if (count > 1 && previous[material] >= 0 && previous[material] < count &&
-        variant >= previous[material]) ++variant;
-    previous[material] = variant;
-    float variation = float((state >> 8) & 255u)/255.0f;
-    SoundId id = (SoundId)((material ? SND_STEP_GRAVEL_0 : SND_STEP_GRASS_0)+variant);
-    playBuffer(id, gain*(0.92f+variation*0.08f), 0.97f+variation*0.06f);
+    if (audioMixer::device) SDL_CloseAudioDevice(audioMixer::device);
+    audioMixer::device = 0;
+    audioMixer::reset();
 }
 
 SoundId weaponShootSound(uint8_t weaponId) {
     return weaponId == WEP_KAR98 ? SND_SHOOT_KAR98 :
            weaponId == WEP_GLOCK19 ? SND_SHOOT_GLOCK : SND_SHOOT;
-}
-
-void audioPlayAt(SoundId id, const glm::vec3& sourcePos, const glm::vec3& listenerPos,
-                 const glm::vec3& listenerForward, float gain) {
-    (void)listenerForward;  // reserved for stereo panning in a future pass
-    float d = glm::length(sourcePos - listenerPos);
-    float att = 1.0f - d / 60.0f;
-    if (att <= 0.08f) return;
-    if (att > 1.0f) att = 1.0f;
-    audioPlay(id, att * gain);
 }

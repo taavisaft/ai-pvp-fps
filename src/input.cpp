@@ -21,6 +21,8 @@ void pollInput(FrameInput& in, Camera& cam, ConnectPrompt* connectPrompt, Settin
     in.runnersToggle    = false;
     in.mapToggle        = false;
     in.teleportRequested = false;
+    in.wolfCallRequested = false;
+    in.spatialAudioTestRequested = false;
     in.hudToggle        = false;
     in.engineInfoToggle = false;
     in.atmoToggle       = false;
@@ -100,6 +102,10 @@ void pollInput(FrameInput& in, Camera& cam, ConnectPrompt* connectPrompt, Settin
             case SDLK_h:      in.hitboxToggle    = true;        break;
             case SDLK_F6:     in.runnersToggle   = true;        break;
             case SDLK_t:      in.teleportRequested = true;      break;
+            case SDLK_y:
+                if (e.key.keysym.mod & KMOD_SHIFT) in.spatialAudioTestRequested = true;
+                else in.wolfCallRequested = true;
+                break;
             case SDLK_m:      in.mapToggle       = true;        break;
             case SDLK_j:      in.hudToggle       = true;        break;
             case SDLK_i:      in.engineInfoToggle = true;        break;

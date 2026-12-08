@@ -110,8 +110,12 @@ Preview: `FPS_REF=countryside FPS_ATMO=clear ./build/game` (`cloudy` for evening
 Hilltop start: `FPS_REF=overlook ./build/game`.
 Experimental tree occlusion: `FPS_TREE_OCCLUSION=1 ./build/game` (offline, off by default; [measurements](docs/tree-occlusion-2026-11-02.md)).
 Experimental tree impostors: `FPS_TREE_IMPOSTORS=1 FPS_REF=woodland ./build/game`.
+The first imported spruce uses a sun-facing shadow proxy beyond roughly 38–54 m in the lobby.
+Use `FPS_SPRUCE_SHADOW_PROXY=0` to compare against the original shadow mesh.
 macOS Metal forest benchmark: `cmake --build build --target metal_forest && ./build/metal_forest` from the repo root.
 It compares CPU and GPU culling with the lobby's tree placements and simplified billboards.
+On unified-memory Macs, Metal bakes lobby canopy cover and distant shadows when ready.
+Use `FPS_METAL_CANOPY=0` for CPU, `FPS_METAL_CANOPY=verify` to compare atlas pixels, and `FPS_CANOPY_PROFILE=1` for bake timings.
 The offline test uses 24 views and coverage-aware filtering for imported spruce and elm-002.
 Set `FPS_TREE_IMPOSTORS=early` to move those trees' normal-FOV mesh handoff from 70 m to 52.5 m at medium quality.
 Elm collection: [Jagobo, CC BY 4.0](models/textures/elm/ATTRIBUTION.md).
@@ -156,6 +160,8 @@ being shot. Use **T** to explore their areas and **M** to find them on the map.
 | C | Find and join a server |
 | M / J | Toggle map / HUD |
 | I | Toggle engine info, system specs, and live rendering stats |
+| Y | Play a directional wolf howl (offline lobby, near spawn) |
+| Shift+Y | Compare the same howl in front, behind, above, and below (offline lobby) |
 | Option+Return | Toggle fullscreen |
 | K | Cycle weather: Clear Day / Overcast / Golden Hour / Cloudy Evening / Dark Sunset |
 | V | Toggle third-person view |
@@ -165,6 +171,8 @@ being shot. Use **T** to explore their areas and **M** to find them on the map.
 | F6 | Toggle 15 bots across the map: standing, walking and running (offline only) |
 | F7 | Cycle movement review: unarmed walk, rifle walk, rifle aim, crouch walk, off |
 | Esc | Settings / resume (mouse and ADS sensitivity, invert Y, fullscreen, quit) |
+
+Binaural stereo follows your view and works best with headphones. Let each howl finish before pressing Shift+Y again. Nearby practice runners and online players have positional footsteps. Other players' shots are positional online.
 
 [Roadmap](TODO.md) · [Development notes](docs/development.md) · [Contributing](AGENTS.md)
 

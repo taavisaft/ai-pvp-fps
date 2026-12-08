@@ -98,6 +98,7 @@ bool Vegetation::initTrainingTrees(const char* base) {
 void Vegetation::reserveTrainingStaging() {
     size_t counts[TRAINING_TREE_TYPES]{};
     for(const auto& t:trees) ++counts[t.type];
+    if (shadowImpSh.program) spruceShadowImpostors.reserve(counts[TRAINING_IMPORTED_SPRUCE]*8);
     for(int type=0;type<TRAINING_TREE_TYPES;++type)
         for(SpeciesStaging* staging:{&speciesL0,&speciesL1,&speciesImp,&speciesShadow,&speciesShadowLow,&speciesShrub})
             (*staging)[type].reserve(counts[type]*8);

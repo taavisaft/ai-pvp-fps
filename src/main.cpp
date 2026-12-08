@@ -440,6 +440,7 @@ int main() {
     bool        offlineShoot = false;  // latch click until a physics tick consumes it
     ViewModel   vm;                     // first-person gun state
     Footsteps   footsteps;
+    RemoteFootsteps remoteFootsteps;
     uint8_t     prevRemoteShots[MAX_PLAYERS] = {0};  // last seen authoritative per-player shot counters
     bool        remoteShotsSeeded = false;           // seed once when entering online play
     int         fireMode     = FIRE_SEMI;
@@ -494,7 +495,8 @@ int main() {
 
     printf("controls: WASD move, mouse look, LMB shoot, RMB aim, Q/E lean, 1/2/3 or scroll weapon "
            "(Uzi/Glock/Kar98), C connect, V third-person, K atmosphere, F wireframe, H hitboxes, J toggle HUD, I engine info, ESC settings\n");
-    printf("lobby: shooting range + meadow landscape; press C to join a server (Paldiski)\n");
+    printf("lobby: Y wolf howl, Shift+Y compare audio directions, C to join a server (Paldiski)\n");
+    unsigned audioTestDirection = 0;
 
     const char* shotFrameEnv = getenv("FPS_SHOT_FRAME");
     const int shotFrame = shotFrameEnv ? std::max(1, atoi(shotFrameEnv)) : 60;
@@ -639,6 +641,7 @@ int main() {
             remoteShotsSeeded = false;
         }
         if (!online && wasOnline) setupOffline();  // back to the lobby test range
+        if (online != wasOnline) remoteFootsteps = {};
         if (!online) remoteShotsSeeded = false;
         wasOnline = online;
         if(input.teleportRequested && teleportOfflinePlayer(offline,net.connected,teleportRandom)) {
@@ -883,6 +886,22 @@ int main() {
         }
 
         const Player& own = shown->players[localID];
+        const glm::vec3 listener = cam.eyePos();
+        const glm::vec3 forward = cam.front();
+        const glm::vec3 up = cam.up();
+        audioSetListener(listener, forward, up);
+        if (input.wolfCallRequested && !online && wolfEnabled && gMapId == MAP_LOBBY && wolf.alive())
+            audioPlayAt(SND_WOLF_CALL, wolf.muzzlePosition());
+        if (input.spatialAudioTestRequested && !online && gMapId == MAP_LOBBY) {
+            const glm::vec3 directions[] = {forward, -forward, .6f*forward + .8f*up,
+                                          .6f*forward - .8f*up};
+            const char* labels[] = {"front", "behind", "above", "below"};
+            audioPlayAt(SND_WOLF_CALL, listener + directions[audioTestDirection] * 12.0f);
+            printf("[audio test] %s\n", labels[audioTestDirection]);
+            audioTestDirection = (audioTestDirection + 1) % 4;
+        }
+        if (online || runners.enabled()) remoteFootsteps.update(*shown, localID, listener, rawFrameMs*.001f);
+        else remoteFootsteps = {};
         if (own.hp < prevOwnHP && own.alive) hud.flashTimer = 0.4f;  // got hit
         prevOwnHP = own.hp;
         hud.flashTimer -= dt;
@@ -954,9 +973,12 @@ int main() {
                 if (delta == 0 || delta >= 128) continue;  // ignore resets / stale jumps
 
                 int plays = delta <= 4 ? (int)delta : 4;  // cap catch-up bursts
-                SoundId snd = weaponShootSound(st.players[i].weaponId);
+                const auto& shot = st.players[i];
+                SoundId snd = weaponShootSound(shot.weaponId);
+                glm::vec3 source = playerEye({shot.x, shot.y, shot.z}, shot.yaw,
+                                             float(shot.lean)/127.0f, shot.crouched ? 1.0f : 0.0f);
                 for (int n = 0; n < plays; n++)
-                    audioPlayAt(snd, shown->players[i].pos, cam.eye, cam.front());
+                    audioPlayAt(snd, source);
             }
         }
 

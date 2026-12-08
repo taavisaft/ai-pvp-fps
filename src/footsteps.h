@@ -52,3 +52,13 @@ struct Footsteps {
     }
     void update(const Player& player, const InputState& input, const glm::vec3& before);
 };
+
+struct RemoteFootsteps {
+    void update(const GameState& game, int localID, const glm::vec3& listener, float dt);
+private:
+    struct Track {
+        Footsteps steps;
+        glm::vec3 previous{0};
+        bool valid=false;
+    } tracks[MAX_PLAYERS];
+};
