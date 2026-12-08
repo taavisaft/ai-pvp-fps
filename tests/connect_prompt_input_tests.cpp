@@ -39,7 +39,11 @@ int main() {
     if (!press(SDLK_KP_ENTER, input, camera, prompt) || !input.connectSubmit)
         ++failures;
     if (!press(SDLK_t, input, camera, prompt) || input.teleportRequested) ++failures;
+    if (!press(SDLK_i, input, camera, prompt) || input.engineInfoToggle) ++failures;
     prompt.close();
+    if (!press(SDLK_i, input, camera, prompt) || !input.engineInfoToggle) ++failures;
+    pollInput(input, camera, &prompt, nullptr);
+    if (input.engineInfoToggle) ++failures;
     if (!press(SDLK_t, input, camera, prompt) || !input.teleportRequested) ++failures;
     pollInput(input, camera, &prompt, nullptr);
     if (input.teleportRequested) ++failures;
@@ -47,6 +51,10 @@ int main() {
     SDL_PushEvent(&repeat);
     pollInput(input, camera, &prompt, nullptr);
     if (input.teleportRequested) ++failures;
+    repeat.key.keysym.sym=SDLK_i;
+    SDL_PushEvent(&repeat);
+    pollInput(input, camera, &prompt, nullptr);
+    if (input.engineInfoToggle) ++failures;
     SettingsMenu settings; settings.open=true;
     SDL_Event key{}; key.type=SDL_KEYDOWN; key.key.keysym.sym=SDLK_t;
     SDL_PushEvent(&key);

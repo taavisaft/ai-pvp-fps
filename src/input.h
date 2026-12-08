@@ -25,6 +25,7 @@ struct FrameInput {
     bool teleportRequested = false; // T: random offline exploration location
     bool mapToggle        = false; // M pressed this frame (full-screen map)
     bool hudToggle        = false; // J pressed this frame (hide/show whole HUD)
+    bool engineInfoToggle = false; // I pressed this frame
     bool atmoToggle       = false; // K pressed this frame (cycle atmosphere preset)
     bool thirdPersonToggle = false;// V pressed this frame (orbit self-view for testing)
 };

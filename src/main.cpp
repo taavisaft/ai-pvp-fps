@@ -245,12 +245,15 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
         gWeaponId == WEP_KAR98 && vm.adsT > 0.85f)
         r.drawScope(glm::clamp((vm.adsT - 0.85f) / 0.15f, 0.0f, 1.0f));
     if (!diagOnce) printf("[diag] F: hud\n");
-    if (showHud && !lab) {
+    if (hud.engineInfo && !connectPrompt.open && !settings.open) {
+        gProfiler.beginPass(PASS_HUD);
+        drawEngineInfo(r, hud, online);
+        gProfiler.endPass(PASS_HUD);
+    } else if (showHud && !lab) {
         gProfiler.beginPass(PASS_HUD);
         drawHUD(r, gs, localID, hud, scoreboard, online, fullMap);
         gProfiler.endPass(PASS_HUD);
-    }
-    if (lab && showHud) lab->drawHud(r);
+    } else if (showHud && lab) lab->drawHud(r);
     if (!diagOnce) printf("[diag] G: connect prompt\n");
     drawConnectPrompt(r, connectPrompt, lobby);
     settings.draw(r,cam);
@@ -490,7 +493,7 @@ int main() {
     };
 
     printf("controls: WASD move, mouse look, LMB shoot, RMB aim, Q/E lean, 1/2/3 or scroll weapon "
-           "(Uzi/Glock/Kar98), C connect, V third-person, K atmosphere, F wireframe, H hitboxes, J toggle HUD, ESC settings\n");
+           "(Uzi/Glock/Kar98), C connect, V third-person, K atmosphere, F wireframe, H hitboxes, J toggle HUD, I engine info, ESC settings\n");
     printf("lobby: shooting range + meadow landscape; press C to join a server (Paldiski)\n");
 
     const char* shotFrameEnv = getenv("FPS_SHOT_FRAME");
@@ -527,6 +530,7 @@ int main() {
         if (input.hitboxToggle) showHitboxes = !showHitboxes;
         if (input.mapToggle) fullMap = !fullMap;
         if (input.hudToggle) showHud = !showHud;
+        if (input.engineInfoToggle) hud.engineInfo = !hud.engineInfo;
         if (input.thirdPersonToggle) thirdPerson = !thirdPerson;
         if (input.atmoToggle) {
             renderer.setAtmosphere(renderer.atmoPreset + 1);

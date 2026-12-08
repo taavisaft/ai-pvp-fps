@@ -110,6 +110,8 @@ Preview: `FPS_REF=countryside FPS_ATMO=clear ./build/game` (`cloudy` for evening
 Hilltop start: `FPS_REF=overlook ./build/game`.
 Experimental tree occlusion: `FPS_TREE_OCCLUSION=1 ./build/game` (offline, off by default; [measurements](docs/tree-occlusion-2026-11-02.md)).
 Experimental tree impostors: `FPS_TREE_IMPOSTORS=1 FPS_REF=woodland ./build/game`.
+macOS Metal forest benchmark: `cmake --build build --target metal_forest && ./build/metal_forest` from the repo root.
+It compares CPU and GPU culling with the lobby's tree placements and simplified billboards.
 The offline test uses 24 views and coverage-aware filtering for imported spruce and elm-002.
 Set `FPS_TREE_IMPOSTORS=early` to move those trees' normal-FOV mesh handoff from 70 m to 52.5 m at medium quality.
 Elm collection: [Jagobo, CC BY 4.0](models/textures/elm/ATTRIBUTION.md).
@@ -153,6 +155,7 @@ being shot. Use **T** to explore their areas and **M** to find them on the map.
 | Tab (hold) | Scoreboard |
 | C | Find and join a server |
 | M / J | Toggle map / HUD |
+| I | Toggle engine info, system specs, and live rendering stats |
 | Option+Return | Toggle fullscreen |
 | K | Cycle weather: Clear Day / Overcast / Golden Hour / Cloudy Evening / Dark Sunset |
 | V | Toggle third-person view |

@@ -22,6 +22,7 @@ void pollInput(FrameInput& in, Camera& cam, ConnectPrompt* connectPrompt, Settin
     in.mapToggle        = false;
     in.teleportRequested = false;
     in.hudToggle        = false;
+    in.engineInfoToggle = false;
     in.atmoToggle       = false;
     in.thirdPersonToggle = false;
 
@@ -101,6 +102,7 @@ void pollInput(FrameInput& in, Camera& cam, ConnectPrompt* connectPrompt, Settin
             case SDLK_t:      in.teleportRequested = true;      break;
             case SDLK_m:      in.mapToggle       = true;        break;
             case SDLK_j:      in.hudToggle       = true;        break;
+            case SDLK_i:      in.engineInfoToggle = true;        break;
             case SDLK_k:      in.atmoToggle      = true;        break;
             case SDLK_v:      in.thirdPersonToggle = true;      break;
             default: break;

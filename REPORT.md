@@ -1,11 +1,11 @@
 # REPORT
 - Project: AI PvP FPS
-- Date: 2026-12-07
+- Date: 2026-12-08
 - Status: active
 - Summary: From-scratch C++17/SDL2/OpenGL 16-player FPS with an 8×8 km offline training lobby.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Raised the offline ridges to 298 m sampled relief and archived six terrain references. Forest biome coverage is 40.01%. All 23 tests passed. Medium at 2560×1440 averaged 32.03 ms at the canopy view (was 31.38 ms).
-- Next: Profile distant forest rendering and test canopy patches.
+- Done: I toggles an engine info overlay with system specs, live performance, rendering and simulation details. All 23 tests passed. Earlier: M1 Pro Metal forest benchmark and higher offline ridges.
+- Next: Profile real tree meshes and shadows, then test canopy patches in Metal.
 - Blockers: none
 - Needs me: none
 - Revenue impact: none

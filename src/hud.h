@@ -20,6 +20,7 @@ struct KillFeed {
 
 struct HudState {
     const char* poseReview=nullptr;
+    bool     engineInfo = false;
     float    flashTimer = 0.0f;   // red hit flash
     float    deathTimer = 0.0f;   // local respawn countdown while dead
     ProcessUsage processUsage;
@@ -47,3 +48,4 @@ void drawHUD(Renderer& r, const GameState& gs, int localID,
 void drawConnectPrompt(Renderer& r, const ConnectPrompt& prompt, const Lobby& lobby);
 
 void drawHUDStats(Renderer& r, const HudState& hud, bool online);
+void drawEngineInfo(Renderer& r, const HudState& hud, bool online);

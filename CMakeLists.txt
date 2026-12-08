@@ -91,6 +91,7 @@ set(CLIENT_SOURCES
     src/renderer_window.cpp
     src/hud.cpp
     src/hud_stats.cpp
+    src/hud_engine_info.cpp
     src/process_usage.cpp
     src/hud_panels.cpp
     src/perf.cpp
@@ -111,6 +112,18 @@ target_link_libraries(game PRIVATE SDL2::SDL2 OpenGL::GL glm::glm)
 add_executable(server src/server_main.cpp src/server_fire.cpp src/server_rewind.cpp ${SHARED_SOURCES})
 target_include_directories(server PRIVATE src)
 target_link_libraries(server PRIVATE glm::glm)
+
+if(APPLE)
+    enable_language(OBJCXX)
+    find_library(FPS_METAL_FRAMEWORK Metal REQUIRED)
+    find_library(FPS_FOUNDATION_FRAMEWORK Foundation REQUIRED)
+    add_executable(metal_forest EXCLUDE_FROM_ALL tools/metal/forest.mm
+        src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+    set_target_properties(metal_forest PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
+    target_compile_options(metal_forest PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    target_include_directories(metal_forest PRIVATE src)
+    target_link_libraries(metal_forest PRIVATE glm::glm ${FPS_METAL_FRAMEWORK} ${FPS_FOUNDATION_FRAMEWORK})
+endif()
 
 if(WIN32)
     target_link_libraries(game PRIVATE ws2_32 psapi)
