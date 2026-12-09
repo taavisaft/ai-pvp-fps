@@ -388,6 +388,7 @@ vec3 lobbyTerrain(vec3 p, vec3 an, vec4 cover) {
     if(woodland*(1.0-wear)>.999 && rock<.001 && scree<.001 && shoreWet<.001)
         return woodlandFloor(p,cover.b,cover.a);
     vec3 meadow=meadowLayer(p);
+    meadow*=vec3(.91,.86,1.06);
     // Macro open-field variation: drier warm rises vs cooler damp hollows.
     float macroDry=smoothstep(0.35,0.75,vnoise(p.xz*0.015+vec2(7.0,-11.0)));
     meadow*=mix(vec3(0.93,0.98,0.91),vec3(1.05,1.02,0.90),macroDry);

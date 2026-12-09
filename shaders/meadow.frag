@@ -17,6 +17,7 @@ uniform vec3  skyZenith;
 uniform vec3  groundAmbient;
 uniform float fogDist;
 uniform float fogHeightAmt;
+uniform float grassRange;
 uniform float exposure;
 uniform float saturation;
 uniform sampler2D shadowMap;
@@ -44,12 +45,17 @@ void main() {
     float cardDistance = smoothstep(12.0, 42.0, eyeDistance);
     vec3 albedo = vColor;
     if (card) {
-        vec4 plant = texture(branchTex, vec2(-vUV.x - 8.0, vUV.y));
-        float detail = clamp(dot(plant.rgb, vec3(.299, .587, .114)), .15, .65);
-        vec3 photograph = vColor * (.90 + .3 * detail);
-        if (trainingMeadow > 0.5)
-            photograph = mix(photograph * vec3(1.08, 1.05, .94), photograph, meadowField.a);
-        albedo = mix(photograph, meadowField.rgb, smoothstep(18.0, 48.0, eyeDistance) * .92);
+        if (grassRange > 100.0) {
+            float edge = abs(fract((-vUV.x - 8.0) * 3.0) * 2.0 - 1.0);
+            albedo *= 1.04 - .15 * edge;
+        } else {
+            vec4 plant = texture(branchTex, vec2(-vUV.x - 8.0, vUV.y));
+            float detail = clamp(dot(plant.rgb, vec3(.299, .587, .114)), .15, .65);
+            albedo *= (.90 + .3 * detail);
+            if (trainingMeadow > 0.5)
+                albedo = mix(albedo * vec3(1.08, 1.05, .94), albedo, meadowField.a);
+        }
+        albedo = mix(albedo, meadowField.rgb, smoothstep(18.0, 48.0, eyeDistance) * .92);
     }
 
     vec3 V = normalize(eyePos - worldPos);
@@ -57,8 +63,12 @@ void main() {
     if (card) n = normalize(mix(n, terrainNormal, cardDistance));
     vec3 L = normalize(sunDir);
 
-    float visible = sunVisibility(n, L) * meadowCloud;
-    vec3 sun = sunColor * max(dot(n, L), 0.0) * visible;
+    bool lobbyBlade = card && grassRange > 100.0;
+    float incidence = max(dot(n, L), 0.0);
+    if (lobbyBlade)
+        incidence = mix(max(dot(terrainNormal, L), 0.0), abs(dot(n, L)), .38);
+    float visible = sunVisibility(lobbyBlade ? terrainNormal : n, L) * meadowCloud;
+    vec3 sun = sunColor * incidence * visible;
     vec3 ambient = mix(groundAmbient, skyZenith, n.y * 0.5 + 0.5);
     float rootShade = mix(.68, 1.0, smoothstep(0.0, .7, vUV.y));
     if (vUV.x < -2.5) rootShade = mix(rootShade, 1.0, smoothstep(16.0, 44.0, eyeDistance));
@@ -68,6 +78,11 @@ void main() {
         through = pow(max(dot(-L, V), 0.0), 2.0) * .55 * vUV.y;
         rootShade = mix(.62, 1.0, smoothstep(0.0, .55, vUV.y));
         rootShade = mix(rootShade, 1.0, cardDistance * .7);
+        if (lobbyBlade) {
+            ambient *= 1.18;
+            rootShade = mix(.76, 1.0, smoothstep(0.0, .66, vUV.y));
+            through += .18 * (1.0 - abs(dot(n, L))) * vUV.y * (1.0 - cardDistance);
+        }
     }
     vec3 lit = albedo * (sun + ambient + sunColor * through * visible) * rootShade;
 

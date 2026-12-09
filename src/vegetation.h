@@ -63,6 +63,7 @@ struct Vegetation {
 
     MeadowTimer meadowTimer[2];
     bool meadowEnabled = true; // FPS_NOMEADOW comparison aid
+    bool meadowLobbyMesh = false;
     GLuint meadowAtlas=0;
     int meadowSide = 24;
     GrassTile meadowTiles[MEADOW_SIDE*MEADOW_SIDE];
@@ -186,7 +187,7 @@ struct Vegetation {
 };
 
 // veg_mesh.cpp — build-time helpers.
-void   vegBuildTrainingMeadow(std::vector<float>& v, std::vector<unsigned>& idx, bool far);
+void   vegBuildTrainingMeadow(std::vector<float>& v, std::vector<unsigned>& idx, bool far, bool lobby);
 void   vegBuildBush(std::vector<float>& v, std::vector<unsigned>& idx);
 GLuint vegMakeVAO(GLuint vbo, GLuint ebo, GLuint inst);   // 10-float verts + stream
 bool   vegBakeImpostor(Vegetation& veg, int type);

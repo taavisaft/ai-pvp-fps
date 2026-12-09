@@ -112,6 +112,7 @@ Experimental tree occlusion: `FPS_TREE_OCCLUSION=1 ./build/game` (offline, off b
 Experimental tree impostors: `FPS_TREE_IMPOSTORS=1 FPS_REF=woodland ./build/game`.
 The first imported spruce uses a sun-facing shadow proxy beyond roughly 38–54 m in the lobby.
 Use `FPS_SPRUCE_SHADOW_PROXY=0` to compare against the original shadow mesh.
+The 8× scope gives large trees in the offline lens priority for 3D meshes. Use `FPS_NOSCOPE_TREE_LOD=1` for comparison.
 macOS Metal forest benchmark: `cmake --build build --target metal_forest && ./build/metal_forest` from the repo root.
 It compares CPU and GPU culling with the lobby's tree placements and simplified billboards.
 On unified-memory Macs, Metal bakes lobby canopy cover and distant shadows when ready.

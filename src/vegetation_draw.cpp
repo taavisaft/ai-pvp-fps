@@ -3,6 +3,26 @@
 #include "map.h"
 #include "game.h"
 #include "perf.h"
+#include <algorithm>
+namespace {
+struct ScopeTree {
+    int index;
+    float priority;
+    bool operator<(const ScopeTree& other) const { return priority > other.priority; }
+};
+
+float scopeTreePriority(const glm::mat4& vp, const glm::vec3& center, float radius,
+                        float projection, float aspect, int height) {
+    const glm::vec4 clip = vp * glm::vec4(center, 1.0f);
+    if (clip.w <= radius) return 0.0f;
+    const float size = projection * radius / (clip.w - radius);
+    if (size * height < 128.0f) return 0.0f;
+    const float offCenter = glm::length(glm::vec2(clip.x * aspect, clip.y)) / clip.w;
+    if (offCenter > .83f + size) return 0.0f;
+    return size / (1.0f + 2.0f * offCenter);
+}
+}
+
 static void pushTree(std::vector<float>& b, const Vegetation::Tree& t) {
     b.insert(b.end(), {t.pos.x, t.pos.y, t.pos.z, t.scale,
                        t.yaw, t.yaw * 0.159f, t.tint, t.interior});
@@ -26,34 +46,82 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     const float zoom=r.reflectionPass ? 1.0f : fmaxf(1.0f,fminf(8.0f,
         r.curProj[1][1]*tanf(glm::radians(HIP_FOV)*.5f)));
     const float end0=treeL0End_*(gMapId==MAP_LOBBY ? fminf(zoom,1.5f) : zoom);
-    // Imported crowns retain all needle cards; hand off earlier to bound overdraw.
-    // Scope magnification must not promote distant imported crowns to full cards.
+    // Imported crowns retain all needle cards; keep the usual handoff as a baseline.
     const float end1=gMapId==MAP_LOBBY ? fminf(treeL1End_,70.0f)*fminf(zoom,2.0f)
                                            : treeL1End_*zoom;
     const bool queryTrees=!r.reflectionPass && gMapId==MAP_LOBBY && occlusion.enabled();
     const bool occlude=queryTrees && !r.wireframe;
     const bool earlyImpostors = earlyTreeImpostors && gMapId == MAP_LOBBY;
     const float earlyHandoff = fmaxf(end0, end1 * .75f);
+    static const bool scopeMeshes = getenv("FPS_NOSCOPE_TREE_LOD")==nullptr;
+    const bool scopeDetail = scopeMeshes && gMapId==MAP_LOBBY && zoom>=6.0f;
+    const glm::mat4 viewProjection = scopeDetail ? r.curProj * r.curView : glm::mat4(1.0f);
+    const float projection = r.curProj[1][1];
+    const float aspect = projection / r.curProj[0][0];
+    std::array<ScopeTree,64> scopeTrees;
+    auto scopeEnd = scopeTrees.begin();
     if(queryTrees) occlusion.collect(r,eye);
     gVegStats.reset();
-    // Exclusive tree LODs avoid checkerboard holes in differing silhouettes.
     bufBush.clear();
     for(auto& buf:natureLit) buf.clear();
     for (SpeciesStaging* staging : {&speciesL0, &speciesL1, &speciesImp, &speciesShrub})
         for (auto& buf : *staging) buf.clear();
     const float reach = r.reflectionPass ? 420.0f : treeImpEnd_;
+    auto pushImpostor = [&](const Tree& t) {
+        pushTree(speciesImp[t.type], t);
+        ++gVegStats.treesImp;
+    };
     grid.forEachVisibleWithin(fr, eye, reach, [&](int i) {
         const Tree& t = trees[i];
         if(occlude && !occlusion.visible(grid.cellIndex(t.pos.x,t.pos.z))) return;
         glm::vec3 d = t.pos - eye;
         float dist = sqrtf(glm::dot(d, d));
         const bool shrub = t.scale < SHRUB_SCALE;
-        const float handoff = earlyImpostors && trainingSpruce[t.type].impostorAlbedo ? earlyHandoff : end1;
+        const auto& mesh = trainingSpruce[t.type];
+        const float handoff = earlyImpostors && mesh.impostorAlbedo ? earlyHandoff : end1;
+        const float radius = mesh.impostorRadius * t.scale;
+        const glm::vec3 center(t.pos.x, t.pos.y + mesh.impostorCenterY * t.scale, t.pos.z);
+        if (scopeDetail && dist < handoff && !fr.sphereVisible(center, 1.25f * radius)) return;
         if (shrub && dist < handoff) { pushTree(speciesShrub[t.type], t); gVegStats.treesL1++; }
         if (!shrub && dist < end0 && !r.reflectionPass) { pushTree(speciesL0[t.type], t); gVegStats.treesL0++; }
         if (!shrub && (dist >= end0 || r.reflectionPass) && dist < handoff) { pushTree(speciesL1[t.type], t); gVegStats.treesL1++; }
-        if (dist >= handoff && dist < reach) { pushTree(speciesImp[t.type], t); gVegStats.treesImp++; }
+        if (dist < handoff || dist >= reach) return;
+        if (scopeDetail && !shrub) {
+            const float priority = scopeTreePriority(viewProjection, center, radius,
+                                                     projection, aspect, r.fbH);
+            if (priority > 0) {
+                if (scopeEnd != scopeTrees.end()) {
+                    *scopeEnd++ = {i, priority};
+                    std::push_heap(scopeTrees.begin(), scopeEnd);
+                    return;
+                }
+                if (priority > scopeTrees.front().priority) {
+                    std::pop_heap(scopeTrees.begin(), scopeEnd);
+                    pushImpostor(trees[(scopeEnd-1)->index]);
+                    *(scopeEnd-1) = {i, priority};
+                    std::push_heap(scopeTrees.begin(), scopeEnd);
+                    return;
+                }
+            }
+        }
+        pushImpostor(t);
     });
+    if (scopeEnd != scopeTrees.begin()) {
+        std::sort_heap(scopeTrees.begin(), scopeEnd);
+        constexpr int triangleBudgets[] = {240000, 540000, 900000};
+        int remaining = triangleBudgets[gQuality.tier];
+        for (auto it = scopeTrees.begin(); it != scopeEnd; ++it) {
+            const Tree& t = trees[it->index];
+            const int triangles = trainingSpruce[t.type].lowCount / 3;
+            if (triangles <= remaining) {
+                pushTree(speciesL1[t.type], t);
+                ++gVegStats.treesL1;
+                remaining -= triangles;
+            } else {
+                pushImpostor(t);
+            }
+        }
+    }
     bushGrid.forEachVisible(fr, [&](int i) {
         const Tree& t = bushes[i];
         glm::vec3 d = t.pos - eye;
@@ -87,23 +155,17 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     vegSh.setInt(locTrainingTree,1);
     glActiveTexture(GL_TEXTURE0);
 
-    // Tree LOD0: full mesh, dithers out across the first band.
     vegSh.setFloat(locWind, gMapId==MAP_LOBBY ? 0.0f : 0.05f);
     vegSh.setFloat(locRange, 0.0f);
     glUniform2f(locFadeIn, 0.0f, 0.0f);
     glUniform2f(locFadeOut, 0.0f, 0.0f);
     drawTrainingTreeStream(speciesL0,TRAINING_L0);
-    // Tree LOD1: dithers in against LOD0, out against the impostors.
     glUniform2f(locFadeIn, 0.0f, 0.0f);
     glUniform2f(locFadeOut, 0.0f, 0.0f);
     drawTrainingTreeStream(speciesShrub,TRAINING_L1);
-    glUniform2f(locFadeIn, 0.0f, 0.0f);
-    glUniform2f(locFadeOut, 0.0f, 0.0f);
     drawTrainingTreeStream(speciesL1,TRAINING_L1);
 
     vegSh.setInt(locTrainingTree,0);
-    // Bushes: same shader, own photo on the shared sampler unit; dither fully
-    // out by bushEnd_ (nothing fades in behind them — undergrowth just ends).
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, bushTex);
     glActiveTexture(GL_TEXTURE0);
@@ -118,8 +180,6 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     if(!r.reflectionPass) drawMeadow(r,fr,eye);
     glBindVertexArray(0);
 
-    // Far trees: baked billboard per tree, out to the map edge — every tree is
-    // always drawn somewhere, nothing appears out of thin air.
     {
         impSh.use();
         impSh.setFloat(locImpLandscapeHalf, gArenaHalf);

@@ -61,7 +61,10 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
         float packedNormal=(float)(nx+256*nz);
         float scale=(.70f+.45f*growth)*(.8f+.4f*mapRand(key,tz,214));
         scale*=1-.65f*woodland;  // Occasional short tufts, not meadow-height blades.
-        if(gMapId==MAP_LOBBY) scale*=.5f*(1+.9f*trainingReeds(x,z));
+        if(gMapId==MAP_LOBBY) {
+            const float stemHeight=.37f+.24f*lobbySmooth(.18f,.80f,growth);
+            scale*=stemHeight*(1+.9f*trainingReeds(x,z));
+        }
         plants[count++]={x,h-.025f,z,scale,
                          mapRand(key,tz,215)*6.2831853f,mapRand(key,tz,216),
                          .85f+.25f*mapRand(key,tz,217),packedNormal};

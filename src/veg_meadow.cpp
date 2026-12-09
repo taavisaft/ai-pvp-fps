@@ -17,19 +17,24 @@ void Vegetation::initMeadowAtlas(const char* base) {
 
 void Vegetation::prepareMeadow() {
     if (getenv("FPS_MEADOW_GPU")) for(auto& timer:meadowTimer) timer.init();
-    auto upload=[](GLuint& vbo,GLuint& ebo,GLsizei& count,bool far) {
+    const bool lobby=gMapId==MAP_LOBBY;
+    auto upload=[lobby](GLuint& vbo,GLuint& ebo,GLsizei& count,bool far) {
         std::vector<float> verts;
         std::vector<unsigned> indices;
-        vegBuildTrainingMeadow(verts,indices,far);
+        vegBuildTrainingMeadow(verts,indices,far,lobby);
         count=(GLsizei)indices.size();
-        glGenBuffers(1,&vbo); glGenBuffers(1,&ebo);
+        if(!vbo) glGenBuffers(1,&vbo);
+        if(!ebo) glGenBuffers(1,&ebo);
         glBindBuffer(GL_ARRAY_BUFFER,vbo);
         glBufferData(GL_ARRAY_BUFFER,verts.size()*sizeof(float),verts.data(),GL_STATIC_DRAW);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size()*sizeof(unsigned),indices.data(),GL_STATIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER,ebo);
+        glBufferData(GL_ARRAY_BUFFER,indices.size()*sizeof(unsigned),indices.data(),GL_STATIC_DRAW);
     };
-    if (!meadowVbo) upload(meadowVbo,meadowEbo,meadowIdx,false);
-    if (!meadowFarVbo) upload(meadowFarVbo,meadowFarEbo,meadowFarIdx,true);
+    if (!meadowVbo || meadowLobbyMesh!=lobby) {
+        upload(meadowVbo,meadowEbo,meadowIdx,false);
+        upload(meadowFarVbo,meadowFarEbo,meadowFarIdx,true);
+        meadowLobbyMesh=lobby;
+    }
     if (!meadowNearInstVbo) {
         glGenBuffers(1,&meadowNearInstVbo);
         glGenBuffers(1,&meadowDecInstVbo);
@@ -122,7 +127,7 @@ void Vegetation::drawMeadow(const Renderer& r, const Frustum& fr, const glm::vec
     meadowSh.setFloat(meadowSh.locExposure, r.exposure);
     meadowSh.setFloat(meadowSh.locSaturation, r.saturation);
     meadowSh.setFloat(meadowSh.locHazeCool, r.hazeCool);
-    meadowSh.setFloat(locGrassWind,gMapId==MAP_LOBBY ? 0.0f : .045f);
+    meadowSh.setFloat(locGrassWind,gMapId==MAP_LOBBY ? .054f : .045f);
     meadowSh.setFloat(locGrassRange,gMapId==MAP_LOBBY ? 105.0f : 65.0f);
     glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D,meadowAtlas);
     glActiveTexture(GL_TEXTURE0);

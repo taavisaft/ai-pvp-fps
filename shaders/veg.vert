@@ -138,6 +138,17 @@ void main() {
         float plantGrowth = lobbyGrowth(iA.xz);
         meadowField = trainingMeadow>0.5 ? vec4(growthColorOf(plantGrowth),plantGrowth)
                                          : vec4(meadowSurface(iA.xz),1.0);
+        if(grassRange > 100.0) {
+            float tip = aUV.y * aUV.y;
+            vec3 leaf = mix(vec3(.145,.195,.078), vec3(.39,.46,.217), tip);
+            float cured = (1.0 - plantGrowth) * .76 + aColor.y * .24;
+            vec3 straw = mix(vec3(.16,.18,.073), vec3(.56,.48,.246), tip);
+            if(aColor.z==2.0) leaf=mix(leaf,straw,.27+.73*cured);
+            if(aColor.z==3.0) leaf=mix(leaf,vec3(.58,.50,.29),smoothstep(.46,.93,aUV.y));
+            if(aColor.z==4.0) leaf*=vec3(.83,.96,1.05);
+            vColor=leaf * (.78+.35*aColor.x) * iB.z;
+            meadowField.rgb*=vec3(.91,.86,1.06);
+        }
     }
     meadowFog = vec3(0.0);
     if(grassRange > 0.0) {
