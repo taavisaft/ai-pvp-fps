@@ -2,15 +2,15 @@
 - Project: AI PvP FPS
 - Date: 2026-12-09
 - Status: active
-- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS and an 8×8 km offline lobby; games build on top from `games/`.
+- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS, an 8×8 km offline lobby and a new wolf game in `games/wolf`.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Split build into `engine_core`/`engine` static libraries; `games/<name>/` folders auto-build as executables; PvP client, server and practice/lobby animals moved to `games/pvp` (binaries still `build/game`, `build/server`); added `games/starter` (walkable offline world). Earlier: 80 m walking Shin Godzilla in the lobby field.
-- Next: Copy `games/starter` to a new game folder and build a first vertical slice.
+- Done: Wolf game now draws the lobby fence, building and range objects (they were invisible walls) and the wolf slides along obstacles instead of getting trapped. `games/wolf` first slice (binary `build/wolf`): playable wolf with chase camera, trot, sprint, sneak, leap; wolf body drawing moved to engine (`src/wolf_render`). Earlier: engine/games split, `games/starter`.
+- Next: Wolf game: add deer and prey, a bite and a hunger bar (move the practice animal AI out of `games/pvp/practice` for sharing).
 - Blockers: none
-- Needs me: none
+- Needs me: Play `build/wolf` and judge feel (turning, speeds, camera, leap).
 - Revenue impact: none
 - Type: own
 - Value: unknown
 - Deadline: none
-- Timeline: v0.1.1 released; offline-to-online promotion not scheduled
+- Timeline: v0.1.1 released; wolf game slice 1 on 2026-12-09; offline-to-online promotion not scheduled
 - Hours left: unknown

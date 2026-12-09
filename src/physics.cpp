@@ -112,16 +112,6 @@ void weaponShot(float yaw, float pitch, const glm::vec3& eye, bool ads,
 
 static constexpr float FOOT_R = 0.4f;  // player XZ footprint half-extent
 
-// Five continuous movement walls for the lobby nature fence (no internal seams
-// between 0.75 m rail slices or protruding post caps that snag the player).
-static constexpr float FENCE_WALLS[5][4] = {
-    {37.0f,  92.0f, 33.11f,  0.11f},  // south
-    {70.0f, 120.0f,  0.11f, 28.11f},  // east
-    {37.0f, 148.0f, 33.11f,  0.11f},  // north
-    { 4.0f, 112.0f,  0.11f, 20.11f},  // west-south
-    { 4.0f, 144.0f,  0.11f,  4.11f},  // west-north
-};
-
 // Highest surface the player can stand on under their footprint: arena floor (0)
 // or a box/prop top they are coming down onto.
 static float supportHeight(const Player& p, float fromY) {
@@ -166,7 +156,7 @@ static void collideXZ(Player& p) {
     if (gNatureFenceCount > 0) {
         float fenceTop = terrainHeight(p.pos.x, p.pos.z) + 1.46f;
         if (p.pos.y < fenceTop - 0.05f) {
-            for (const auto& w : FENCE_WALLS) {
+            for (const auto& w : NATURE_FENCE_WALLS) {
                 float dx = (w[2] + FOOT_R) - fabsf(p.pos.x - w[0]);
                 float dz = (w[3] + FOOT_R) - fabsf(p.pos.z - w[1]);
                 if (dx <= 0.0f || dz <= 0.0f) continue;

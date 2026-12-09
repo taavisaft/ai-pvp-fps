@@ -51,6 +51,7 @@ Current guide, reviewed against source on 2026-09-05. Build a realistic, perform
 - `src/` is the engine: `engine_core` (headless world/physics/net) and `engine` (client runtime). `server` links `engine_core`.
 - Each `games/<name>/` folder builds executable `build/<name>` linked to `engine`. Start a game by copying `games/starter/`.
 - `games/pvp/` is the PvP game: client target `pvp` (binary `build/game`), `server/`, and `practice/` (lobby animals, wolf lab, runners, Godzilla). A game folder with its own `CMakeLists.txt` is added as-is.
+- `games/wolf/` is the wolf game (binary `build/wolf`): player-driven wolf with a chase camera. Wolf body drawing is shared in `src/wolf_render.h/.cpp`.
 - Game-specific code and content stay in `games/<name>/`. Add engine features only when a game needs them.
 - Build one target: `cmake --build build --target <name>`. Run from the repo root.
 

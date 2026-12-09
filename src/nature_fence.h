@@ -7,6 +7,16 @@ constexpr float NATURE_FENCE_WEST=4, NATURE_FENCE_EAST=70;
 constexpr float NATURE_FENCE_SOUTH=92, NATURE_FENCE_NORTH=148;
 constexpr float NATURE_FENCE_ENTRY_START=132, NATURE_FENCE_ENTRY_END=140;
 inline int gNatureFenceFirst=0,gNatureFenceCount=0;
+// Five continuous movement walls for the lobby nature fence (no internal seams
+// between 0.75 m rail slices or protruding post caps that snag a mover).
+// Each: centre x, centre z, half x, half z.
+inline constexpr float NATURE_FENCE_WALLS[5][4] = {
+    {37.0f,  92.0f, 33.11f,  0.11f},  // south
+    {70.0f, 120.0f,  0.11f, 28.11f},  // east
+    {37.0f, 148.0f, 33.11f,  0.11f},  // north
+    { 4.0f, 112.0f,  0.11f, 20.11f},  // west-south
+    { 4.0f, 144.0f,  0.11f,  4.11f},  // west-north
+};
 struct NatureFencePart { glm::vec3 center,half; int grain,seed; bool post; glm::vec3 axis{0}; };
 using NatureFenceVisitor=void (*)(const NatureFencePart&,void*);
 

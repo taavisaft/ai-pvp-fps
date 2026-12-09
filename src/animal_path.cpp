@@ -8,7 +8,7 @@ namespace {
 glm::vec2 xz(glm::vec3 p) { return {p.x, p.z}; }
 }
 
-bool animalClearPath(glm::vec3 from, glm::vec3 to, float footprint) {
+bool animalClearPath(glm::vec3 from, glm::vec3 to, float footprint, bool solids) {
     glm::vec2 start = xz(from), delta = xz(to) - start;
     float length2 = glm::dot(delta, delta);
     if (length2 < .000001f) return true;
@@ -25,6 +25,7 @@ bool animalClearPath(glm::vec3 from, glm::vec3 to, float footprint) {
             return false;
     }
 
+    if (!solids) return true;
     // Sweep a footprint covering the torso and lower body against the same
     // boxes and trunk cylinders that block the player.
     from.y = terrainHeight(from.x, from.z);

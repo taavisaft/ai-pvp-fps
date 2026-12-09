@@ -33,6 +33,7 @@ set(ENGINE_SOURCES
     src/quadruped_ragdoll.cpp
     src/quadruped_contact.cpp
     src/skinned_animal_model.cpp
+    src/wolf_render.cpp
     src/player_visual.cpp
     src/anatomy_mesh.cpp
     src/player_visual_effects.cpp
