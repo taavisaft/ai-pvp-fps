@@ -21,10 +21,58 @@ inline std::vector<PropInstance> gProps;
 inline SpatialGrid               gPropColGrid;
 inline float                     gPropMaxRadius = 0.0f;
 
+inline void indexProps(float half) {
+    float minY = 0.0f, maxY = 4.0f;
+    for (const PropInstance& p : gProps) {
+        gPropMaxRadius = fmaxf(gPropMaxRadius, p.radius);
+        minY = fminf(minY, p.y - 1.0f);
+        maxY = fmaxf(maxY, p.y + p.height + 1.0f);
+    }
+    gPropColGrid.init(half, 128, minY, maxY);
+    for (int i = 0; i < (int)gProps.size(); ++i)
+        gPropColGrid.insert(gProps[i].x, gProps[i].z, i);
+}
+
+// MAP_WOLF: lobby stumps in the forest; granite on gravel bars, slopes and above the treeline.
+inline void buildWolfProps() {
+    static constexpr float TRUNK_H[4] = {1.13f, 1.77f, 0.86f, 1.65f};
+    const float step = 24.0f;
+    const int n = (int)(2.0f * WOLF_HALF / step);
+    for (int iz = 0; iz < n; ++iz)
+        for (int ix = 0; ix < n; ++ix) {
+            float x = -WOLF_HALF + (ix + 0.5f) * step + (mapRand(ix, iz, 81) - 0.5f) * 19.0f;
+            float z = -WOLF_HALF + (iz + 0.5f) * step + (mapRand(ix, iz, 82) - 0.5f) * 19.0f;
+            WolfSite s = wolfSite(x, z);
+            if (s.h < 0.35f) continue;
+            float gx = (terrainHeight(x + 1.5f, z) - terrainHeight(x - 1.5f, z)) / 3.0f;
+            float gz = (terrainHeight(x, z + 1.5f) - terrainHeight(x, z - 1.5f)) / 3.0f;
+            float slope = sqrtf(gx * gx + gz * gz);
+            float forest = wolfForest(x, z);
+            float yaw = mapRand(ix, iz, 85) * 6.2831853f;
+            if (forest > 0.35f && slope < 0.5f && mapRand(ix, iz, 71) < 0.20f) {
+                uint8_t type = (uint8_t)(int(mapRand(ix, iz, 74) * 3.99f));
+                float scale = 0.75f + mapRand(ix, iz, 75) * 0.50f;
+                gProps.push_back({x, s.h, z, scale, yaw, 0.85f + mapRand(ix, iz, 77) * 0.25f,
+                                  PROP_TRUNK, type, 0.52f * scale, TRUNK_H[type] * scale});
+                continue;
+            }
+            float bar = s.h < 2.6f && (s.river < 70.0f || s.lake < 25.0f) ? 0.30f : 0.0f;
+            float alpine = wolfSmooth(WOLF_TREELINE - 40.0f, WOLF_TREELINE + 120.0f, s.h);
+            float chance = 0.012f + forest * 0.05f + fminf(slope * 0.55f, 0.30f) + bar + alpine * 0.16f;
+            if (mapRand(ix, iz, 83) > chance) continue;
+            float u = mapRand(ix, iz, 84);
+            float scale = 0.45f + u * u * (2.15f + 1.6f * alpine);
+            gProps.push_back({x, s.h - 0.06f * scale, z, scale, yaw, 0.78f + mapRand(ix, iz, 86) * 0.32f,
+                              PROP_ROCK, 0, 0.88f * scale, 0.82f * scale});
+        }
+    indexProps(WOLF_HALF);
+}
+
 inline void buildPropColliders() {
     gProps.clear();
     gPropColGrid.clear();
     gPropMaxRadius = 0.0f;
+    if (gMapId == MAP_WOLF) { buildWolfProps(); return; }
     if (gMapId != MAP_LOBBY) return;
 
     // 1) Stumps / tree trunks (4 variants, heights at scale 1 match export_trunks.py).
@@ -100,15 +148,7 @@ inline void buildPropColliders() {
                               PROP_ROCK, 0, 0.88f * scale, 0.82f * scale});
         }
 
-    float minY = 0.0f, maxY = 4.0f;
-    for (const PropInstance& p : gProps) {
-        gPropMaxRadius = fmaxf(gPropMaxRadius, p.radius);
-        minY = fminf(minY, p.y - 1.0f);
-        maxY = fmaxf(maxY, p.y + p.height + 1.0f);
-    }
-    gPropColGrid.init(LOBBY_HALF, 128, minY, maxY);
-    for (int i = 0; i < (int)gProps.size(); ++i)
-        gPropColGrid.insert(gProps[i].x, gProps[i].z, i);
+    indexProps(LOBBY_HALF);
 }
 
 inline bool segmentProp(const PropInstance& pr, const glm::vec3& start,

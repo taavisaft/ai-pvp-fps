@@ -1,5 +1,5 @@
 // Wolf game: roam the offline world as a wolf. WASD move, mouse look, Shift sprint,
-// Ctrl sneak, Space leap.
+// Ctrl sneak, Space leap. ESC settings, M map, K weather, J HUD, I engine info, F wireframe.
 #include <SDL.h>
 #include <cstdio>
 #include <cstdlib>
@@ -12,20 +12,11 @@
 #include "tree_scatter.h"
 #include "wolf_render.h"
 #include "player_wolf.h"
+#include "hud.h"
+#include "settings_menu.h"
 
 static void drawWorld(Renderer& r, const Frustum& fr, const glm::vec3& eye, const PlayerWolf& wolf) {
     r.drawTerrain(fr, eye);
-    // Everything the lobby map collides with: range boxes, stand, building, fence.
-    for (int i = 0; i < gMapBoxCount; i++) {
-        if (i >= gNatureFenceFirst && i < gNatureFenceFirst + gNatureFenceCount) continue;
-        if (i >= gStandBoxFirst && i < gStandBoxFirst + gStandBoxCount) continue;
-        if (i >= gKhrushBoxFirst && i < gKhrushBoxFirst + gKhrushBoxCount) continue;
-        const Box& b = gMapBoxes[i];
-        if (fr.aabbVisible(b.center, b.half)) r.drawCube(b.center, b.half * 2.0f, glm::vec3(0.5f, 0.5f, 0.48f));
-    }
-    r.drawMesh(r.stand, {LOBBY_STAND_X, terrainHeight(LOBBY_STAND_X, LOBBY_STAND_Z), LOBBY_STAND_Z}, MAT_WOOD);
-    r.building.draw(r, fr, eye);
-    r.drawNatureFence(fr);
     r.drawVegetation(fr, eye);
     wolf.draw(r);
 }
@@ -69,22 +60,32 @@ int main() {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
-    setMap(MAP_PALDISKI);   // terrain mesh bake needs the pads before renderer init
+    setMap(MAP_WOLF);
     Renderer renderer;
     if (!renderer.init("wolf", 1280, 720)) { SDL_Quit(); return 1; }
     applyQuality(renderer, qualityFromEnv());
+    renderer.setAtmosphere(Renderer::ATMO_GOLDEN);
     SDL_SetRelativeMouseMode(SDL_TRUE);
-    setMap(MAP_LOBBY);
     gWolfModel.init("wolf");
 
     PlayerWolf wolf;
-    wolf.reset(gMapSpawnCount > 0 ? gMapSpawns[0] : glm::vec3(0.0f), -90.0f);
+    wolf.reset(gMapSpawnCount > 0 ? gMapSpawns[0] : glm::vec3(0.0f), -105.0f);
     Camera cam;
-    cam.pitch = -12.0f;
+    cam.yaw = -105.0f;
+    cam.pitch = -8.0f;
     FrameInput input;
+    SettingsMenu settings;
+    settings.load(cam);
+    HudState hud;
+    bool fullMap = getenv("FPS_FULLMAP") != nullptr, showHud = getenv("FPS_NOHUD") == nullptr;
     glm::vec3 target = wolf.focus();
     const char* shot = getenv("FPS_SHOT");
     const int shotFrame = getenv("FPS_SHOT_FRAME") ? atoi(getenv("FPS_SHOT_FRAME")) : 240;
+    // Debug: FPS_POS="x,z,above" with FPS_YAW/FPS_PITCH pins a free camera for FPS_SHOT.
+    float shotX = 0, shotZ = 0, shotUp = 2;
+    const bool shotCam = shot && getenv("FPS_POS") && sscanf(getenv("FPS_POS"), "%f,%f,%f", &shotX, &shotZ, &shotUp) >= 2;
+    const float shotYaw = getenv("FPS_YAW") ? (float)atof(getenv("FPS_YAW")) : -60.0f;
+    const float shotPitch = getenv("FPS_PITCH") ? (float)atof(getenv("FPS_PITCH")) : -12.0f;
     int frame = 0;
 
     const float FIXED_DT = 1.0f / PHYS_HZ;
@@ -96,9 +97,19 @@ int main() {
         last = now;
         if (dt > 0.05f) dt = 0.05f;
         if (shot) dt = FIXED_DT;
+        hud.frameMs = hud.frameMs <= 0.0f ? dt * 1000.0f : hud.frameMs + (dt * 1000.0f - hud.frameMs) * 0.1f;
+        hud.fps = 1000.0f / hud.frameMs;
+        hud.processUsage.update(dt);
 
-        pollInput(input, cam);
-        if (shot) { cam.yaw = -60.0f; cam.pitch = -12.0f; input.state.w = true; input.state.sprint = frame > 120; }
+        pollInput(input, cam, nullptr, &settings);
+        if (settings.open) { bool quit = input.quit; input = FrameInput{}; input.quit = quit; }
+        if (input.fullscreenToggle) renderer.toggleFullscreen();
+        if (input.wireframeToggle) renderer.toggleWireframe();
+        if (input.mapToggle) fullMap = !fullMap;
+        if (input.hudToggle) showHud = !showHud;
+        if (input.engineInfoToggle) hud.engineInfo = !hud.engineInfo;
+        if (input.atmoToggle) renderer.setAtmosphere(renderer.atmoPreset + 1);
+        if (shot) { cam.yaw = shotYaw; cam.pitch = shotPitch; input.state.w = !shotCam; input.state.sprint = frame > 120; }
         cam.pitch = glm::clamp(cam.pitch, -70.0f, 30.0f);
         renderer.refreshWindowSize();
 
@@ -115,23 +126,29 @@ int main() {
 
         target += (wolf.focus() + glm::vec3(0, .35f, 0) - target) * fminf(1.0f, dt * 12.0f);   // smooth out body bob
         cam.eye = boomEye(target, cam.front(), 3.6f);
+        if (shotCam) cam.eye = glm::vec3(shotX, terrainHeight(shotX, shotZ) + shotUp, shotZ);
         renderer.setTime(gameTime += dt);
 
-        const glm::mat4 view = cam.view(), proj = cam.proj(renderer.aspect());
+        const glm::mat4 view = cam.view(), proj = cam.proj(renderer.aspect(), 16000.0f);
         renderer.invalidateWorldOnMapChange();
         renderer.beginShadowPass(cam.eye);
         drawWorld(renderer, Frustum::fromVP(renderer.lightSpace), cam.eye, wolf);
         renderer.endShadowPass();
-        renderer.drawPondReflection(view, proj, cam.eye);
+        renderer.drawWaterReflection(view, proj, cam.eye);
         renderer.beginFrame(view, proj, cam.eye);
         renderer.drawSky(view, proj, cam.eye);
         drawWorld(renderer, Frustum::fromVP(proj * view), cam.eye, wolf);
         renderer.drawWater();
-        char line[64];
-        snprintf(line, sizeof(line), "%s  %.1f m/s", wolf.gaitName(), wolf.pace());
-        renderer.beginHUD();
-        renderer.drawText(line, -0.98f, -0.94f, 0.035f, glm::vec3(0.92f, 0.94f, 0.9f), 0.9f);
-        renderer.endHUD();
+        char line[96];
+        snprintf(line, sizeof(line), "%s  %.1f m/s   alt %.0f m", wolf.gaitName(), wolf.pace(), wolf.focus().y);
+        if (hud.engineInfo && !settings.open) drawEngineInfo(renderer, hud, true);
+        else if (showHud) {
+            drawExploreHUD(renderer, wolf.focus(), cam.yaw, hud, fullMap);
+            renderer.beginHUD();
+            renderer.drawText(line, -0.98f, -0.94f, 0.035f, glm::vec3(0.92f, 0.94f, 0.9f), 0.9f);
+            renderer.endHUD();
+        }
+        settings.draw(renderer, cam);
         renderer.endFrame();
         if (shot && ++frame == shotFrame) { dumpFrame(renderer, shot); break; }
     }

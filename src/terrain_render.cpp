@@ -34,19 +34,21 @@ static float lod0Step(float x0, float z0) {
 // coarse edge tucks underneath the fine chunks' skirts instead of poking through.
 static float vistaElev(float x, float z) {
     float h = terrainHeight(x, z);
-    float bx = fabsf(fabsf(x) - PALDISKI_HALF);
-    float bz = fabsf(fabsf(z) - PALDISKI_HALF);
+    float edge = gArenaHalf;
+    float bx = fabsf(fabsf(x) - edge);
+    float bz = fabsf(fabsf(z) - edge);
     float nearEdge = 1.0f - terrClamp01(fminf(bx, bz) / 96.0f);
     return h - 4.0f * nearEdge;
 }
 
 void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista, int finestLod) {
     const bool lobby = gMapId == MAP_LOBBY;
-    const int side = lobby ? CHUNKS : int(2 * PALDISKI_HALF / CHUNK_SIZE);
+    const bool wolf  = gMapId == MAP_WOLF;
+    const int side = lobby ? CHUNKS : int(2 * gArenaHalf / CHUNK_SIZE);
     const float half = side * CHUNK_SIZE * .5f;
     static_assert(CHUNKS * CHUNK_SIZE * .5f >= LOBBY_HALF);
     int builds = 0;   // expensive-build budget this call (hitch control)
-    const int budget = lobby && maxBuildsPerFrame<1 ? 1 : maxBuildsPerFrame;
+    const int budget = (lobby || wolf) && maxBuildsPerFrame<1 ? 1 : maxBuildsPerFrame;
 
     for (int cz = 0; cz < side; cz++)
     for (int cx = 0; cx < side; cx++) {
@@ -57,13 +59,16 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
 
         if (c.boundsKnown) {
             glm::vec3 bc(center.x, (c.minY + c.maxY) * 0.5f, center.z);
-            glm::vec3 bh(CHUNK_SIZE * 0.5f, (c.maxY - c.minY) * 0.5f + (lobby ? 20.0f : 4.0f),
+            glm::vec3 bh(CHUNK_SIZE * 0.5f, (c.maxY - c.minY) * 0.5f + ((lobby || wolf) ? 20.0f : 4.0f),
                          CHUNK_SIZE * 0.5f);
             if (!fr.aabbVisible(bc, bh)) continue;
         } else if (lobby) {
             // Conservative lobby elevation range, including the coarse skirts.
             center.y = 188.0f;
             if (!fr.aabbVisible(center, {CHUNK_SIZE*.5f, 212.0f, CHUNK_SIZE*.5f})) continue;
+        } else if (wolf) {
+            center.y = 600.0f;
+            if (!fr.aabbVisible(center, {CHUNK_SIZE*.5f, 700.0f, CHUNK_SIZE*.5f})) continue;
         }
 
         float dx = center.x - eye.x, dz = center.z - eye.z;
@@ -80,8 +85,10 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
             float mn, mx;
             float step=LOD_STEP[LODS-1];
             if(!lobby || dist<LOD_DIST[LODS-2]) step=roadStep(x0,z0,step);
+            gWolfCoarse = 1;
             createTerrainPatch(c.lod[LODS - 1], x0, z0, CHUNK_SIZE, CHUNK_SIZE, step,
                                1.5f + step * 0.5f, terrainHeight, &mn, &mx);
+            gWolfCoarse = 0;
             c.built[LODS - 1] = true;
             if (!c.boundsKnown) { c.minY = mn; c.maxY = mx; c.boundsKnown = true; }
         }
@@ -105,11 +112,16 @@ void TerrainChunks::draw(const Frustum& fr, const glm::vec3& eye, bool withVista
         if (!vistaBuilt) {
             // Four slabs surrounding the play area — the vista NEVER overlaps the
             // fine chunks, so there is nothing to z-fight at long range.
-            const float V = VISTA_HALF, P = PALDISKI_HALF, S = VISTA_STEP;
-            createTerrainPatch(vistaSlab[0], -V, -V, V - P, 2 * V, S, 0, vistaElev); // west
-            createTerrainPatch(vistaSlab[1],  P, -V, V - P, 2 * V, S, 0, vistaElev); // east
-            createTerrainPatch(vistaSlab[2], -P, -V, 2 * P, V - P, S, 0, vistaElev); // south
-            createTerrainPatch(vistaSlab[3], -P,  P, 2 * P, V - P, S, 0, vistaElev); // north
+            const float V = wolf ? WOLF_VISTA_HALF : VISTA_HALF;
+            const float P = gArenaHalf;
+            const float S = wolf ? 32.0f : VISTA_STEP;   // divides both slab spans: no seam gaps
+            const float skirt = wolf ? 45.0f : 0.0f;
+            gWolfCoarse = 1;
+            createTerrainPatch(vistaSlab[0], -V, -V, V - P, 2 * V, S, skirt, vistaElev); // west
+            createTerrainPatch(vistaSlab[1],  P, -V, V - P, 2 * V, S, skirt, vistaElev); // east
+            createTerrainPatch(vistaSlab[2], -P, -V, 2 * P, V - P, S, skirt, vistaElev); // south
+            createTerrainPatch(vistaSlab[3], -P,  P, 2 * P, V - P, S, skirt, vistaElev); // north
+            gWolfCoarse = 0;
             vistaBuilt = true;
         }
         for (Mesh& m : vistaSlab) m.draw();

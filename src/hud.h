@@ -45,6 +45,7 @@ struct HudState {
 
 void drawHUD(Renderer& r, const GameState& gs, int localID,
              const HudState& hud, bool scoreboard, bool online, bool fullMap);
+void drawExploreHUD(Renderer& r, const glm::vec3& pos, float yaw, const HudState& hud, bool fullMap);
 void drawConnectPrompt(Renderer& r, const ConnectPrompt& prompt, const Lobby& lobby);
 
 void drawHUDStats(Renderer& r, const HudState& hud, bool online);

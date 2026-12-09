@@ -24,7 +24,7 @@ struct Box {
 // MAP_LOBBY is the client-only offline sandbox (flat pad, shooting range, test
 // cover) you sit in until you press C and pick a server. It is NOT a server map:
 // no server runs it — Paldiski is the dedicated server map.
-enum MapId { MAP_PALDISKI = 0, MAP_LOBBY, MAP_COUNT_ };
+enum MapId { MAP_PALDISKI = 0, MAP_LOBBY, MAP_WOLF, MAP_COUNT_ };
 constexpr int MAP_COUNT = MAP_COUNT_;   // sizes client arrays (incl. the lobby)
 
 inline constexpr float PALDISKI_HALF = 1024.0f;  // 2x2 km play area, clamp at +/-1024
@@ -133,6 +133,17 @@ inline void generateLobby() {
     gMapSpawns[gMapSpawnCount++] = {0.0f, 0.0f, 136.0f};
 }
 
+inline void generateWolf() {
+    gNatureFenceFirst = gNatureFenceCount = gNatureLogCount = 0;
+    gKhrushBoxFirst = gKhrushBoxCount = 0;
+    gStandBoxFirst = gStandBoxCount = 0;
+    gTownBoxCount    = 0;
+    gMapSpawnCount   = 0;
+    gTerrainPadCount = 0;
+    // Flats west of the river, across from the range.
+    gMapSpawns[gMapSpawnCount++] = {150.0f, 0.0f, 1350.0f};
+}
+
 // --- active map (runtime-selected) -----------------------------------------
 inline const Box* gMapBoxes    = nullptr;
 inline int        gMapBoxCount = 0;
@@ -142,6 +153,8 @@ inline float      gArenaHalf   = PALDISKI_HALF;   // hard clamp on X/Z
 // Half-extent (meters) the top-down map view / satellite texture covers. Shared by
 // the renderer's texture bake and the HUD full-map draw so image + overlays register.
 inline float mapViewHalf() { return gArenaHalf; }
+// Maps dressed with the lobby's current trees, plants, rocks and stumps.
+inline bool lobbyAssets() { return gMapId == MAP_LOBBY || gMapId == MAP_WOLF; }
 
 inline void setMap(MapId id) {
     gMapId = id;
@@ -150,6 +163,10 @@ inline void setMap(MapId id) {
         gTerrainMode = TERRAIN_LOBBY;
         gArenaHalf   = LOBBY_HALF;
         generateLobby();
+    } else if (id == MAP_WOLF) {
+        gTerrainMode = TERRAIN_WOLF;
+        gArenaHalf   = WOLF_HALF;
+        generateWolf();
     } else {
         gTerrainMode = TERRAIN_PALDISKI;
         gArenaHalf   = PALDISKI_HALF;

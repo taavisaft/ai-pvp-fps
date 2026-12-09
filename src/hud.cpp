@@ -136,8 +136,8 @@ static void drawMapView(Renderer& r, const GameState& gs, int localID,
 }
 
 static void drawCompass(Renderer& r, float yaw) {
-    // Gameplay yaw is 0 at east and 90 at north; map north is +Z.
-    float heading = fmodf(90.0f - yaw, 360.0f);
+    // Map north is +Z (yaw 90). Y-up right-handed, so east is -X (yaw 180) and yaw 0 is west.
+    float heading = fmodf(yaw - 90.0f, 360.0f);
     if (heading < 0.0f) heading += 360.0f;
     r.drawRect({0, 0.925f}, {1.10f, 0.12f}, {0.02f, 0.03f, 0.04f}, 0.38f);
     for (int bearing = 0; bearing < 360; bearing += 15) {
@@ -157,6 +157,24 @@ static void drawCompass(Renderer& r, float yaw) {
         }
     }
     r.drawRect({0, 0.985f}, {0.010f, 0.018f}, {1.0f, 0.9f, 0.36f}, 1.0f);
+}
+
+// Corner minimap, or the full-screen map when fullMap is set.
+static void drawMapPanel(Renderer& r, const GameState& gs, int localID, bool fullMap) {
+    float satHalf = mapViewHalf();   // extent the satellite texture is baked over
+    unsigned int satTex = r.mapTexture(gMapId, gMapBoxes, gMapBoxCount, satHalf);
+    if (fullMap) {
+        r.drawRect({0, 0}, {2, 2}, {0, 0, 0}, 0.5f);          // dim the world behind
+        drawMapView(r, gs, localID, {0.0f, -0.03f}, 0.72f, satHalf, false, satTex, satHalf);
+        const char* t = "MAP - M TO CLOSE";
+        r.drawText(t, -r.textWidth(t, 0.045f) * 0.5f, 0.78f, 0.045f,
+                   {0.8f, 0.8f, 0.85f}, 0.9f);
+    } else {
+        float ia = 1.0f / r.aspect();
+        float halfY = 0.16f, halfX = halfY * ia, margin = 0.035f;
+        glm::vec2 c = { 1.0f - margin - halfX, -1.0f + margin + halfY };
+        drawMapView(r, gs, localID, c, halfY, 100.0f, true, satTex, satHalf);
+    }
 }
 
 void drawHUD(Renderer& r, const GameState& gs, int localID,
@@ -246,21 +264,22 @@ void drawHUD(Renderer& r, const GameState& gs, int localID,
                    0.92f - 0.06f * i, 0.045f, {1, 0.6f, 0.3f}, 0.9f * a);
     }
 
-    float satHalf = mapViewHalf();   // extent the satellite texture is baked over
-    unsigned int satTex = r.mapTexture(gMapId, gMapBoxes, gMapBoxCount, satHalf);
-    if (fullMap) {
-        r.drawRect({0, 0}, {2, 2}, {0, 0, 0}, 0.5f);          // dim the world behind
-        drawMapView(r, gs, localID, {0.0f, -0.03f}, 0.72f, satHalf, false, satTex, satHalf);
-        const char* t = "MAP - M TO CLOSE";
-        r.drawText(t, -r.textWidth(t, 0.045f) * 0.5f, 0.78f, 0.045f,
-                   {0.8f, 0.8f, 0.85f}, 0.9f);
-    } else {
-        float ia = 1.0f / r.aspect();
-        float halfY = 0.16f, halfX = halfY * ia, margin = 0.035f;
-        glm::vec2 c = { 1.0f - margin - halfX, -1.0f + margin + halfY };
-        drawMapView(r, gs, localID, c, halfY, 100.0f, true, satTex, satHalf);
-    }
+    drawMapPanel(r, gs, localID, fullMap);
 
     if (scoreboard) drawScoreboard(r, gs, localID);
+    r.endHUD();
+}
+
+// HUD for games without combat: compass, stats, weather line and the map.
+void drawExploreHUD(Renderer& r, const glm::vec3& pos, float yaw, const HudState& hud, bool fullMap) {
+    static GameState gs;
+    gs.usedMask = 1;
+    gs.players[0].pos = pos;
+    gs.players[0].yaw = yaw;
+    gs.players[0].alive = true;
+    r.beginHUD();
+    drawCompass(r, yaw);
+    drawHUDStats(r, hud, true);
+    drawMapPanel(r, gs, 0, fullMap);
     r.endHUD();
 }

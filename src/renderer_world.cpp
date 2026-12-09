@@ -47,6 +47,7 @@ void Renderer::drawGround() {
 
 void Renderer::drawWater() {
     if (gMapId == MAP_LOBBY) { drawPond(); return; }
+    if (gMapId == MAP_WOLF) { drawLake(); return; }
     // Translucent Baltic at SEA_LEVEL: the 100 m ground quad scaled well past the map
     // edge so the sea runs into the fog on the west horizon. Depth-tested against the
     // terrain (so the shore contact line is exact) but not depth-written, and drawn
@@ -97,7 +98,7 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     active->setFloat(active->locRockTile, materials.mats[MAT_ROCK].tile);
     active->setFloat(active->locDirtTile, materials.mats[MAT_DIRT].tile);
     active->setFloat(active->locForestTile, 3.2f);
-    active->setInt(active->locSplat, gMapId == MAP_LOBBY ? 2 : 1);
+    active->setInt(active->locSplat, gMapId == MAP_LOBBY ? 2 : (gMapId == MAP_WOLF ? 3 : 1));
     active->setMat4(active->locModel, glm::mat4(1.0f));
     active->setVec3(active->locColor, glm::vec3(1.0f));
     // Use textures/ground.* when present (triplanar splat base layer). Procedural
@@ -108,7 +109,7 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     if (gTerrainMode != TERRAIN_OFF) {
         // Chunked LOD ground + the mountain vista ring (vista only in the lit pass:
         // the sun frustum never reaches it, and its shadows would be wrong anyway).
-        taigaTerrain.draw(fr, eye, /*withVista=*/active == &shader && gMapId==MAP_PALDISKI,
+        taigaTerrain.draw(fr, eye, /*withVista=*/active == &shader && (gMapId==MAP_PALDISKI || gMapId==MAP_WOLF),
                           reflectionPass ? 1 : 0);
     } else {
         terrain.draw();   // lobby: one small static mesh

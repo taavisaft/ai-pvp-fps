@@ -67,7 +67,7 @@ bool Vegetation::initTrunks(const char* base) {
 void Vegetation::buildTrunks() {
     trunks.clear();
     trunkGrid.clear();
-    if (!trunkTex || gMapId != MAP_LOBBY) return;
+    if (!trunkTex || !lobbyAssets()) return;
     if (gProps.empty()) buildPropColliders();
 
     for (const PropInstance& p : gProps)
@@ -85,7 +85,7 @@ void Vegetation::buildTrunks() {
         trunkLit[i].reserve(counts[i] * 8);
         trunkShadow[i].reserve(counts[i] * 8);
     }
-    trunkGrid.init(LOBBY_HALF, 32, minY, maxY);
+    trunkGrid.init(gArenaHalf, gMapId == MAP_WOLF ? 96 : 32, minY, maxY);
     for (int i = 0; i < (int)trunks.size(); ++i)
         trunkGrid.insert(trunks[i].pos.x, trunks[i].pos.z, i);
     printf("[veg] scattered %d lobby stumps/trunks (shared collision)\n", (int)trunks.size());

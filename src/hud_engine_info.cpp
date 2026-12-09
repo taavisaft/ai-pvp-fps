@@ -47,7 +47,8 @@ void drawEngineInfo(Renderer& r, const HudState& hud, bool online) {
 
     char line[128];
     snprintf(line, sizeof(line), "%s   %s   %.2G X %.2G KM", online ? "ONLINE" : "OFFLINE",
-             gMapId == MAP_LOBBY ? "TRAINING LOBBY" : "PALDISKI", gArenaHalf*.002, gArenaHalf*.002);
+             gMapId == MAP_LOBBY ? "TRAINING LOBBY" : (gMapId == MAP_WOLF ? "WOLF WILDERNESS" : "PALDISKI"),
+             gArenaHalf*.002, gArenaHalf*.002);
     r.drawText(line, left, top-.25f, .036f, muted, 1);
     r.drawRect({0, top-.29f}, {right-left, .003f}, muted, .5f);
 

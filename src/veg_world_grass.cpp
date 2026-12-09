@@ -34,6 +34,8 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
                (naturePreviewBareGround(x,z)>mapRand(key,tz,218) ||
                 hypotf(x-NATURE_MEADOW_X,z-NATURE_MEADOW_Z)<1.5f)) continue;
             if(trainingPondRadius(x,z)<1.8f && h<TRAINING_POND_Y+.12f) continue;
+        } else if(gMapId==MAP_WOLF) {
+            if(h<1.95f || h>520.0f) continue;
         } else if(h<1.25f || h>115.0f) continue;
         bool blocked=false;
         for(int k=0;k<boxCount;++k) {

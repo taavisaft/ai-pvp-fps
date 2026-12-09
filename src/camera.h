@@ -35,5 +35,5 @@ struct Camera {
     glm::vec3 eyePos() const;                   // eye shifted by current lean
     glm::vec3 up() const;                        // world up rolled by current lean
     glm::mat4 view() const;
-    glm::mat4 proj(float aspect) const;
+    glm::mat4 proj(float aspect, float farPlane = 6000.0f) const;
 };

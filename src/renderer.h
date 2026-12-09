@@ -42,6 +42,12 @@ struct Renderer {
     void destroyLandscape();
     void drawPondReflection(const glm::mat4& view,const glm::mat4& proj,const glm::vec3& eye);
     void drawPond();
+    static constexpr int POND_W=512, POND_H=288;
+    Shader waterShader;   // MAP_WOLF river/lake
+    GLint waterReflectionLoc=-1, waterCaptureVPLoc=-1, waterMixLoc=-1;
+    bool initWater(const char* base);
+    void drawWaterReflection(const glm::mat4& view,const glm::mat4& proj,const glm::vec3& eye);
+    void drawLake();
     Shader skyShader;    // fullscreen gradient sky + sun disk
     Shader scopeShader;  // circular rifle optic mask and reticle
     GLint scopeAspectLoc = -1, scopeOpacityLoc = -1;

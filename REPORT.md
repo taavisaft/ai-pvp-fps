@@ -2,15 +2,15 @@
 - Project: AI PvP FPS
 - Date: 2026-12-09
 - Status: active
-- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS, an 8×8 km offline lobby and a new wolf game in `games/wolf`.
+- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS, offline lobby, and `games/wolf` on a 6×6 km (+20 km vista) wilderness map with one walkable mountain range.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Wolf game now draws the lobby fence, building and range objects (they were invisible walls) and the wolf slides along obstacles instead of getting trapped. `games/wolf` first slice (binary `build/wolf`): playable wolf with chase camera, trot, sprint, sneak, leap; wolf body drawing moved to engine (`src/wolf_render`). Earlier: engine/games split, `games/starter`.
-- Next: Wolf game: add deer and prey, a bite and a hunger bar (move the practice animal AI out of `games/pvp/practice` for sharing).
+- Done: Compass E/W fixed to match the map (shared HUD; range is east of the river). All wolf-map trees drawn at any distance (impostor reach = whole map, 60 FPS held). Wolf map now uses lobby assets (imported spruces/elms, juniper/hazel/rose/flowers, granite rocks, stumps; rocks block the wolf) and lobby UI (ESC settings, minimap, M map, compass, K weather, J/I/F). Earlier same day: range on one side of river only, slopes 98% under 30°, 6 km play area, river, lake, reflective water. 23/23 tests pass. Uncommitted.
+- Next: Play `./build/wolf`; then snow/rock ground detail, day cycle.
 - Blockers: none
-- Needs me: Play `build/wolf` and judge feel (turning, speeds, camera, leap).
+- Needs me: Play it and say what to change.
 - Revenue impact: none
 - Type: own
 - Value: unknown
 - Deadline: none
-- Timeline: v0.1.1 released; wolf game slice 1 on 2026-12-09; offline-to-online promotion not scheduled
+- Timeline: v0.1.1 released; wolf game slice 1 and wilderness map rework on 2026-12-09
 - Hours left: unknown

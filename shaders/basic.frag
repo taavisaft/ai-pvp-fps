@@ -359,6 +359,7 @@ vec3 splatTerrain(vec3 p, vec3 an, vec4 cover) {
     return col;
 }
 
+#include "wolf_terrain.glsl"
 #include "training_road.glsl"
 // Lobby-only meadow trial. Worn range and curved footpath share CPU masks.
 float lobbyWear(vec2 p) {
@@ -458,6 +459,12 @@ void main() {
         c *= mix(vec3(1.0), vec3(.84,.86,.80), cover.r);
         canopy = cover.r;
         farSun = 1.0 - .85 * cover.g;
+    } else if (lit == 1 && splat == 3) {
+        vec4 cover = landscapeCover(worldPos.xz);
+        c = wolfTerrain(worldPos, axisBlend(worldPos), cover);
+        canopy = cover.r * (1.0 - smoothstep(90.0, 260.0, camDist));
+        // Far forest shows sunlit crowns, not the shaded floor.
+        farSun = 1.0 - mix(.85, .30, smoothstep(90.0, 260.0, camDist)) * cover.g;
     } else if (lit == 1 && splat == 1) {
         vec4 cover = landscapeCover(worldPos.xz);
         c = splatTerrain(worldPos, axisBlend(worldPos), cover);
@@ -483,7 +490,8 @@ void main() {
     if (lit == 1) {
         vec3 n = (hasNormal == 1) ? normalize(vNormal)
                                   : normalize(cross(dFdx(worldPos), dFdy(worldPos)));
-        if (splat == 1 || splat == 2) {
+        if (splat == 3) n = gWolfN;
+        if (splat >= 1) {
             // Two-scale micro-relief normal (clods/roots + fine grit/needles), faded
             // cleanly with distance so terrain catches low sunlight without shimmer.
             float nearMask = 1.0 - smoothstep(8.0, 38.0, camDist);

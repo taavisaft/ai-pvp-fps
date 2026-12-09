@@ -39,7 +39,7 @@ static void bakeCanopyCpu(const std::vector<Vegetation::Tree>& trees, int side, 
 
 void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
     landscapeSun = sunDir;
-    const int side = gMapId == MAP_LOBBY ? 2048 : 1024;
+    const int side = (gMapId == MAP_LOBBY || gMapId == MAP_WOLF) ? 2048 : 1024;
     const float half = gArenaHalf;
     const float texel = 2.0f * half / side;
     glm::vec2 flat(sunDir.x, sunDir.z);
@@ -93,6 +93,9 @@ void Vegetation::bakeLandscape(const glm::vec3& sunDir) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, side, side, 0, GL_RGBA,
                  GL_UNSIGNED_BYTE, landscapePixels.data());
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    // MAP_WOLF views forest from kilometres away: mips turn crowns into canopy density.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gMapId == MAP_WOLF ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    if (gMapId == MAP_WOLF) glGenerateMipmap(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 

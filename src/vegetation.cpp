@@ -155,15 +155,18 @@ void Vegetation::buildTrees() {
     if (gTrees.empty()) buildTreeColliders();   // safety if drawn before a setMap
     trees.reserve(gTrees.size());
     for (const TreeInstance& g : gTrees) {
+        float biome = gMapId == MAP_LOBBY ? trainingForest(g.x, g.z)
+                    : gMapId == MAP_WOLF  ? wolfForest(g.x, g.z)
+                                          : pineForestBiome(g.x, g.z);
         int type = gMapId == MAP_LOBBY ? trainingTreeType(g.x, g.z)
-                                       : taigaTreeType(g.x, g.z, pineForestBiome(g.x, g.z));
-        float interior = gMapId == MAP_LOBBY ? trainingForest(g.x, g.z) : pineForestBiome(g.x, g.z);
-        interior = fminf(1.0f, fmaxf(0.0f, (interior - .58f) / .30f));
+                 : gMapId == MAP_WOLF  ? wolfTreeType(g.x, g.z, biome)
+                                       : taigaTreeType(g.x, g.z, biome);
+        float interior = fminf(1.0f, fmaxf(0.0f, (biome - .58f) / .30f));
         trees.push_back({{g.x, g.y, g.z}, g.scale, g.yaw, g.tint, (uint8_t)type, interior});
     }
     reserveTrainingStaging();
 
-    float half  = (gMapId == MAP_LOBBY) ? LOBBY_HALF : PALDISKI_HALF;
+    float half  = gArenaHalf;
     int   cells = 64;
     float yMax  = 110.0f;
     for (const Tree& t : trees) yMax = fmaxf(yMax, t.pos.y + t.scale * 1.1f + 1.0f);
@@ -202,17 +205,19 @@ void Vegetation::buildBushes() {
             bushGrid.insert(bushes[i].pos.x,bushes[i].pos.z,i);
         return;
     }
-    const float STEP = 7.0f;
-    const int n = (int)(2.0f * PALDISKI_HALF / STEP);
+    const float half = gArenaHalf;
+    const float STEP = gMapId == MAP_WOLF ? 11.0f : 7.0f;
+    const float maxH = gMapId == MAP_WOLF ? 420.0f : 95.0f;
+    const int n = (int)(2.0f * half / STEP);
     for (int iz = 0; iz < n; iz++)
         for (int ix = 0; ix < n; ix++) {
-            float x = -PALDISKI_HALF + (ix + 0.5f) * STEP + (mapRand(ix, iz, 51) - 0.5f) * 6.0f;
-            float z = -PALDISKI_HALF + (iz + 0.5f) * STEP + (mapRand(ix, iz, 52) - 0.5f) * 6.0f;
-            float b = pineForestBiome(x, z);
+            float x = -half + (ix + 0.5f) * STEP + (mapRand(ix, iz, 51) - 0.5f) * (STEP * 0.85f);
+            float z = -half + (iz + 0.5f) * STEP + (mapRand(ix, iz, 52) - 0.5f) * (STEP * 0.85f);
+            float b = gMapId == MAP_WOLF ? wolfForest(x, z) : pineForestBiome(x, z);
             float dens = b * (1.0f - b) * 2.4f + 0.028f;
             if (mapRand(ix, iz, 53) > dens) continue;
             float h = terrainHeight(x, z);
-            if (h < 1.6f || h > 95.0f) continue;
+            if (h < 1.9f || h > maxH) continue;
             float gx = (terrainHeight(x + 2.0f, z) - terrainHeight(x - 2.0f, z)) * 0.25f;
             float gz = (terrainHeight(x, z + 2.0f) - terrainHeight(x, z - 2.0f)) * 0.25f;
             if (gx * gx + gz * gz > 0.30f) continue;
@@ -227,7 +232,7 @@ void Vegetation::buildBushes() {
             if (b < .35f && pick < .55f) {
                 t.type = uint8_t(4 + int(mapRand(ix, iz, 58) * 2.99f));
                 t.scale = .80f + mapRand(ix, iz, 54) * .35f;
-            } else if (pick < .22f) {
+            } else if (pick < .22f || gMapId == MAP_WOLF) {
                 t.type = uint8_t(1 + int(mapRand(ix, iz, 58) * 2.99f));
                 t.scale = .70f + mapRand(ix, iz, 54) * .40f;
             }
@@ -245,7 +250,7 @@ void Vegetation::buildBushes() {
         natureLit[type].reserve(counts[type+1]*8);
         natureShadow[type].reserve(counts[type+1]*8);
     }
-    bushGrid.init(PALDISKI_HALF, 32, minY, maxY);
+    bushGrid.init(half, gMapId == MAP_WOLF ? 64 : 32, minY, maxY);
     for (int i = 0; i < (int)bushes.size(); i++)
         bushGrid.insert(bushes[i].pos.x, bushes[i].pos.z, i);
     printf("[veg] scattered %d bushes\n", (int)bushes.size());

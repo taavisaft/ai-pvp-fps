@@ -55,6 +55,16 @@ void Renderer::setAtmosphere(int preset) {
             skyHorizon = {0.90f, 0.80f, 0.66f};
             fogDist = 1250.0f; fogHeightAmt = 0.90f;
         }
+        if (gMapId == MAP_WOLF) {
+            // Low north-west sun: lights the slopes facing the river.
+            sunDir     = glm::normalize(glm::vec3(0.62f, 0.40f, 0.68f));
+            sunColor   = {1.24f, 0.95f, 0.70f};
+            skyZenith  = {0.26f, 0.42f, 0.70f};
+            skyHorizon = {0.90f, 0.80f, 0.70f};
+            groundAmbient = {0.36f, 0.33f, 0.30f};
+            fogDist = 12000.0f; fogHeightAmt = 0.85f;
+            exposure = 1.0f; saturation = 0.98f;
+        }
         break;
     default:              // ATMO_CLEAR: PUBG bright midday (original palette)
         sunDir        = glm::normalize(glm::vec3(0.50f, 0.65f, 0.25f));
@@ -69,9 +79,14 @@ void Renderer::setAtmosphere(int preset) {
             // Existing squared fog falloff keeps the range/nearby forest crisp.
             fogDist = 3400.0f;
             fogHeightAmt = 0.35f;
+        } else if (gMapId == MAP_WOLF) {
+            fogDist = 11000.0f;
+            fogHeightAmt = 0.45f;
         }
         break;
     }
+    // Big map: the lobby's other weathers keep their look but haze sits further out.
+    if (gMapId == MAP_WOLF && atmoPreset != ATMO_GOLDEN && atmoPreset != ATMO_CLEAR) fogDist *= 3.0f;
 }
 
 void Renderer::beginFrame(const glm::mat4& view, const glm::mat4& proj, const glm::vec3& eye) {
@@ -84,7 +99,7 @@ void Renderer::beginFrame(const glm::mat4& view, const glm::mat4& proj, const gl
     shader.setMat4(shader.locProj, proj);
     shader.setFloat(shader.locAlpha, 1.0f);
     shader.setInt(shader.locLit, 1);
-    shader.setFloat(shader.locClipWater,reflectionPass ? TRAINING_POND_Y : 0);
+    shader.setFloat(shader.locClipWater,reflectionPass ? (gMapId==MAP_WOLF ? SEA_LEVEL+.02f : TRAINING_POND_Y) : 0);
     shader.setVec3(shader.locEye, eye);
     shader.setInt(shader.locDiffuse, 0);
     shader.setInt(shader.locUseFacade, 0);   // facade UV sampling off except for buildings
@@ -140,9 +155,9 @@ void Renderer::drawSky(const glm::mat4& view, const glm::mat4& proj, const glm::
     skyShader.setInt(skyPanoramaLoc,7);
     skyShader.setInt(skyUsePanoramaLoc,meadowSky && atmoPreset!=ATMO_OVERCAST
                     ? (atmoPreset==ATMO_SUNSET ? 4 : atmoPreset==ATMO_CLOUDY_EVENING ? 2
-                       : gMapId==MAP_LOBBY && atmoPreset==ATMO_CLEAR ? 3 : 1) : 0);
+                       : lobbyAssets() && atmoPreset==ATMO_CLEAR ? 3 : 1) : 0);
     glActiveTexture(GL_TEXTURE7);
-    glBindTexture(GL_TEXTURE_2D,gMapId==MAP_LOBBY && atmoPreset==ATMO_CLEAR ? daySky : meadowSky);
+    glBindTexture(GL_TEXTURE_2D,lobbyAssets() && atmoPreset==ATMO_CLEAR ? daySky : meadowSky);
     glActiveTexture(GL_TEXTURE0);
     quad2d.draw();
     glEnable(GL_DEPTH_TEST);

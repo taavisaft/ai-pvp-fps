@@ -45,13 +45,13 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
 
     const float zoom=r.reflectionPass ? 1.0f : fmaxf(1.0f,fminf(8.0f,
         r.curProj[1][1]*tanf(glm::radians(HIP_FOV)*.5f)));
-    const float end0=treeL0End_*(gMapId==MAP_LOBBY ? fminf(zoom,1.5f) : zoom);
+    const float end0=treeL0End_*(lobbyAssets() ? fminf(zoom,1.5f) : zoom);
     // Imported crowns retain all needle cards; keep the usual handoff as a baseline.
-    const float end1=gMapId==MAP_LOBBY ? fminf(treeL1End_,70.0f)*fminf(zoom,2.0f)
+    const float end1=lobbyAssets() ? fminf(treeL1End_,70.0f)*fminf(zoom,2.0f)
                                            : treeL1End_*zoom;
     const bool queryTrees=!r.reflectionPass && gMapId==MAP_LOBBY && occlusion.enabled();
     const bool occlude=queryTrees && !r.wireframe;
-    const bool earlyImpostors = earlyTreeImpostors && gMapId == MAP_LOBBY;
+    const bool earlyImpostors = earlyTreeImpostors && lobbyAssets();
     const float earlyHandoff = fmaxf(end0, end1 * .75f);
     static const bool scopeMeshes = getenv("FPS_NOSCOPE_TREE_LOD")==nullptr;
     const bool scopeDetail = scopeMeshes && gMapId==MAP_LOBBY && zoom>=6.0f;
@@ -66,7 +66,8 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     for(auto& buf:natureLit) buf.clear();
     for (SpeciesStaging* staging : {&speciesL0, &speciesL1, &speciesImp, &speciesShrub})
         for (auto& buf : *staging) buf.clear();
-    const float reach = r.reflectionPass ? 420.0f : treeImpEnd_;
+    // MAP_WOLF sees across the whole map: every tree stays drawn, as in the 2 km lobby.
+    const float reach = r.reflectionPass ? 420.0f : gMapId == MAP_WOLF ? 4.0f * WOLF_HALF : treeImpEnd_;
     auto pushImpostor = [&](const Tree& t) {
         pushTree(speciesImp[t.type], t);
         ++gVegStats.treesImp;
@@ -155,7 +156,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     vegSh.setInt(locTrainingTree,1);
     glActiveTexture(GL_TEXTURE0);
 
-    vegSh.setFloat(locWind, gMapId==MAP_LOBBY ? 0.0f : 0.05f);
+    vegSh.setFloat(locWind, lobbyAssets() ? 0.0f : 0.05f);
     vegSh.setFloat(locRange, 0.0f);
     glUniform2f(locFadeIn, 0.0f, 0.0f);
     glUniform2f(locFadeOut, 0.0f, 0.0f);
@@ -169,7 +170,7 @@ void Vegetation::drawLit(const Renderer& r, const Frustum& fr, const glm::vec3& 
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, bushTex);
     glActiveTexture(GL_TEXTURE0);
-    vegSh.setFloat(locWind, gMapId==MAP_LOBBY ? 0.0f : 0.06f);
+    vegSh.setFloat(locWind, lobbyAssets() ? 0.0f : 0.06f);
     glUniform2f(locFadeIn, 0.0f, 0.0f);
     glUniform2f(locFadeOut, bushFade_, bushEnd_);
     drawStream(vaoBush, streamBush, bushIdx, bufBush);
@@ -219,7 +220,7 @@ void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float 
     for (SpeciesStaging* staging : {&speciesShadow, &speciesShadowLow})
         for (auto& buf : *staging) buf.clear();
     const float shadowDetail = treeFade0_ * .4f;
-    const bool useProxy = gMapId == MAP_LOBBY && shadowImpSh.program;
+    const bool useProxy = lobbyAssets() && shadowImpSh.program;
     bool anyTree = false;
     grid.forEachVisible(sunFr, [&](int i) {
         const Tree& t = trees[i];
@@ -243,7 +244,7 @@ void Vegetation::drawShadow(const Frustum& sunFr, const glm::vec3& focus, float 
     vegDepthSh.use();
     vegDepthSh.setMat4(vegDepthSh.locLightSpace, lightSpace);
     vegDepthSh.setFloat(vegDepthSh.locTime, time);
-    glUniform1f(locWindD, gMapId==MAP_LOBBY ? 0.0f : 0.05f);
+    glUniform1f(locWindD, lobbyAssets() ? 0.0f : 0.05f);
     vegDepthSh.setFloat(locMeadowRange,0);
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, trainingBranchTex);

@@ -71,6 +71,7 @@ set(ENGINE_SOURCES
     src/khrushchevka_visual.cpp
     src/renderer_world.cpp
     src/renderer_landscape.cpp
+    src/renderer_water.cpp
     src/renderer_window.cpp
     src/hud.cpp
     src/hud_stats.cpp

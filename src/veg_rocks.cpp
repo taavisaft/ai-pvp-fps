@@ -130,7 +130,7 @@ bool Vegetation::initRocks(const char* base) {
 void Vegetation::buildRocks() {
     rocks.clear();
     rockGrid.clear();
-    if (!rockVbo || gMapId != MAP_LOBBY) return;
+    if (!rockVbo || !lobbyAssets()) return;
     if (gProps.empty()) buildPropColliders();
 
     for (const PropInstance& p : gProps)
@@ -144,10 +144,10 @@ void Vegetation::buildRocks() {
     }
     rockLit.reserve(rocks.size() * 8);
     rockShadow.reserve(rocks.size() * 8);
-    rockGrid.init(LOBBY_HALF, 32, minY, maxY);
+    rockGrid.init(gArenaHalf, gMapId == MAP_WOLF ? 96 : 32, minY, maxY);
     for (int i = 0; i < (int)rocks.size(); ++i)
         rockGrid.insert(rocks[i].pos.x, rocks[i].pos.z, i);
-    printf("[veg] scattered %d lobby rocks (shared collision, 1-draw)\n", (int)rocks.size());
+    printf("[veg] scattered %d rocks (shared collision, 1-draw)\n", (int)rocks.size());
 }
 
 void Vegetation::drawRocks(const Frustum& fr, const glm::vec3& eye, bool shadow) {

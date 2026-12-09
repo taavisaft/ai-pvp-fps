@@ -6,7 +6,6 @@
 #include <cstdio>
 #include <cstdlib>
 
-static constexpr int POND_W=512, POND_H=288;
 
 bool Renderer::initLandscape(const char* base) {
     char p[768],v[768],f[768];
@@ -62,7 +61,7 @@ bool Renderer::initLandscape(const char* base) {
     glFramebufferTexture2D(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_TEXTURE_2D,pondDepth,0);
     bool ok=glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
     glBindFramebuffer(GL_FRAMEBUFFER,0);
-    return ok;
+    return ok && initWater(base);
 }
 
 void Renderer::drawPondReflection(const glm::mat4& view,const glm::mat4& proj,const glm::vec3& eye) {

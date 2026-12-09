@@ -118,6 +118,38 @@ static void scatterTrees(std::vector<TreeInstance>& out) {
             out.push_back({p.x,terrainHeight(p.x,p.z)-.15f,p.z,NATURE_TREE_HEIGHT,0,.94f});
         return;
     }
+    if (gMapId == MAP_WOLF) {
+        const float STEP = 7.5f;
+        const int n = (int)(2.0f * WOLF_HALF / STEP);
+        for (int iz = 0; iz < n; ++iz)
+            for (int ix = 0; ix < n; ++ix) {
+                float x = -WOLF_HALF + (ix + 0.5f) * STEP + (mapRand(ix, iz, 41) - 0.5f) * 6.0f;
+                float z = -WOLF_HALF + (iz + 0.5f) * STEP + (mapRand(ix, iz, 42) - 0.5f) * 6.0f;
+                float sdx = x - gMapSpawns[0].x, sdz = z - gMapSpawns[0].z;   // keep the spawn clear
+                if (sdx * sdx + sdz * sdz < 22.0f * 22.0f) continue;
+                float b = wolfForest(x, z);
+                float dens = (b * b * 1.9f + b * 0.28f) * 0.45f;
+                if (mapRand(ix, iz, 43) > dens) continue;
+                float h = terrainHeight(x, z);
+                if (h < 2.0f) continue;
+                float gx = (terrainHeight(x + 2.0f, z) - terrainHeight(x - 2.0f, z)) * 0.25f;
+                float gz = (terrainHeight(x, z + 2.0f) - terrainHeight(x, z - 2.0f)) * 0.25f;
+                if (gx * gx + gz * gz > 0.38f) continue;
+                TreeInstance t;
+                t.x = x; t.z = z; t.y = h - 0.15f;
+                float r = mapRand(ix, iz, 44);
+                // Stunt trees near the subalpine treeline.
+                float subalpine = 1.0f - wolfSmooth(WOLF_TREELINE - 90.0f, WOLF_TREELINE + 20.0f, h) * 0.62f;
+                float young = 2.4f + r * 3.0f;
+                float grown = (10.0f + r * 12.0f) * subalpine;
+                float pYoung = b < 0.35f ? 0.65f : 0.18f;
+                t.scale = mapRand(ix, iz, 47) < pYoung ? young : grown;
+                t.yaw   = mapRand(ix, iz, 45) * 6.2831853f;
+                t.tint  = 0.80f + mapRand(ix, iz, 46) * 0.34f;
+                out.push_back(t);
+            }
+        return;
+    }
     const float STEP = 5.0f;
     const int n = (int)(2.0f * PALDISKI_HALF / STEP);
     for (int iz = 0; iz < n; iz++)
@@ -157,9 +189,9 @@ void buildTreeColliders() {
         gTreeTrunkMaxRadius = fmaxf(gTreeTrunkMaxRadius, TREE_TRUNK_BASE * t.scale);
     }
 
-    // Keep lobby collision cells near 32 m as the map expands.
-    float half  = (gMapId == MAP_LOBBY) ? LOBBY_HALF : PALDISKI_HALF;
-    int   cells = (gMapId == MAP_LOBBY) ? 256 : 32;
+    // Keep collision cells near 32 m as the map expands.
+    float half  = gArenaHalf;
+    int   cells = (gMapId == MAP_LOBBY) ? 256 : (gMapId == MAP_WOLF ? 192 : 32);
     gTreeColGrid.init(half, cells, 0.0f, 1.0f);
     for (int i = 0; i < (int)gTreeCols.size(); i++)
         gTreeColGrid.insert(gTreeCols[i].x, gTreeCols[i].z, i);

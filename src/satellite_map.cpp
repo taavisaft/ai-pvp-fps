@@ -82,10 +82,18 @@ bool bakeSatelliteMap(uint8_t* rgb,float* heights,int side,float half,const Box*
             rock=std::max(rock,smooth(115,175,h));
             float beach=(1-smooth(.25f,.95f,h))*(1-smooth(-600,-350,wx));
             color=glm::mix(color,glm::vec3(.53f,.49f,.34f),beach);
+        } else if(gMapId==MAP_WOLF) {
+            rock=std::max(rock,smooth(430,560,h)*.6f);
+            float gravel=1-smooth(0.6f,2.3f,h);
+            color=glm::mix(color,glm::vec3(.58f,.57f,.54f),gravel);
         } else {
             color=glm::mix(color,glm::vec3(.47f,.43f,.32f),lobbyWear(wx,wz));
         }
         color=glm::mix(color,glm::vec3(.49f,.48f,.42f),rock);
+        if(gMapId==MAP_WOLF) {
+            float snow=smooth(560,700,h);
+            color=glm::mix(color,glm::vec3(.92f,.94f,.98f),snow);
+        }
         if(gMapId==MAP_LOBBY) {
             if(trainingPavementEdge(wx,wz)<0) color=trainingPavedDistance(wx,wz)<0 ? glm::vec3(.36f,.36f,.35f) : glm::vec3(.37f,.33f,.27f);
         }
@@ -93,23 +101,23 @@ bool bakeSatelliteMap(uint8_t* rgb,float* heights,int side,float half,const Box*
         // without invented contours or changing the actual terrain heights.
         float relief=.88f+.20f*smooth(0,180,h);
         color*=relief*(.60f+.60f*std::max(0.0f,glm::dot(normal,sun)))*(.94f+.12f*grain);
-        bool water=gMapId==MAP_PALDISKI ? h<SEA_LEVEL
+        bool water=(gMapId==MAP_PALDISKI || gMapId==MAP_WOLF) ? h<SEA_LEVEL
             : trainingPondRadius(wx,wz)<1.8f && h<TRAINING_POND_Y;
         if(water) {
-            float level=gMapId==MAP_PALDISKI ? SEA_LEVEL : TRAINING_POND_Y;
+            float level=(gMapId==MAP_PALDISKI || gMapId==MAP_WOLF) ? SEA_LEVEL : TRAINING_POND_Y;
             color=glm::mix(glm::vec3(.18f,.32f,.31f),glm::vec3(.08f,.19f,.24f),smooth(0,12,level-h));
         }
         image.blend(x,z,color);
     }
     for(const auto& tree:gTrees) {
         int type=gMapId==MAP_LOBBY ? trainingTreeType(tree.x,tree.z)
-            : taigaTreeType(tree.x,tree.z,pineForestBiome(tree.x,tree.z));
+            : gMapId==MAP_WOLF ? wolfTreeType(tree.x,tree.z,.6f) : taigaTreeType(tree.x,tree.z,pineForestBiome(tree.x,tree.z));
         image.crown(tree,type,true);
     }
     for(int i=0;i<count;++i) image.box(boxes[i],true);
     for(const auto& tree:gTrees) {
         int type=gMapId==MAP_LOBBY ? trainingTreeType(tree.x,tree.z)
-            : taigaTreeType(tree.x,tree.z,pineForestBiome(tree.x,tree.z));
+            : gMapId==MAP_WOLF ? wolfTreeType(tree.x,tree.z,.6f) : taigaTreeType(tree.x,tree.z,pineForestBiome(tree.x,tree.z));
         image.crown(tree,type,false);
     }
     for(int i=0;i<count;++i) image.box(boxes[i],false);

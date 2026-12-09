@@ -1,5 +1,8 @@
 #pragma once
-#include "quadruped_ragdoll.h"
+#include "quadruped_gait.h"
+#include "wolf_clips.h"
+#include "wolf_ik.h"
+#include <array>
 
 struct Renderer;
 
@@ -10,7 +13,7 @@ struct WolfControl {
     bool sprint = false, sneak = false, jump = false;
 };
 
-// Player-driven wolf: QuadrupedGait driving an active QuadrupedBody, no clips.
+// Player-driven wolf: phase-synced clip blending + inertialization + terrain IK.
 class PlayerWolf {
 public:
     void reset(glm::vec3 at, float headingDegrees);
@@ -24,13 +27,23 @@ public:
 private:
     void travel(float dt, const WolfControl& control);
     void leap(float dt);
-    glm::vec3 recover(float dt, float lastSpeed);    // balance step velocity
+    void samplePose(float dt, const WolfControl& control, glm::vec3* localOut);
+    void triggerInertialize(const glm::vec3* fromPose, const glm::vec3* toPose);
 
-    QuadrupedGait gait;
-    QuadrupedBody body;
-    QuadrupedBody::State lastState = QuadrupedBody::Standing;
-    glm::vec3 root{0}, stepTarget{0}, jumpStart{0}, jumpEnd{0}, velocity{0};
+    WolfClipBank clips;
+    WolfIKState ik;
+    QuadrupedGait fallback;     // used only if clips.bin is missing
+    std::array<glm::vec3, WolfClipBank::Joints> worldPose{};
+    std::array<glm::vec3, WolfClipBank::Joints> lastLocal{};
+    std::array<glm::vec3, WolfClipBank::Joints> inertOff{};
+    std::array<glm::vec3, WolfClipBank::Joints> inertVel{};
+
+    glm::vec3 root{0}, velocity{0};
     float heading = 0, speed = 0, yawRate = 0, crouch = 0, jaw = 0, ears = .4f;
-    float stepTime = 0, strain = 0, jumpTime = 0, jumpDuration = .65f, jumpHeight = .55f;
+    float phase = 0, standPhase = 0, jumpTime = 0, jumpDuration = .95f;
+    float airY = 0, jumpStartY = 0;
+    float bend = 0, lean = 0, lookYaw = 0, lookPitch = 0;
+    int lastMode = 0;           // 0 = normal, 1 = sneak, 2 = jump
     bool jumping = false, jumpHeld = false;
+    const char* currentGait = "stand";
 };
