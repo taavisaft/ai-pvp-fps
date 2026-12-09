@@ -97,6 +97,7 @@ struct Renderer {
     PracticeDeerModel deerModel;
     PracticeDeerModel preyModel;   // second instance: its own skinning cache
     SkinnedAnimalModel wolfModel;
+    SkinnedAnimalModel godzillaModel;
     Mesh   cube;     // unit cube, scaled per draw
     Mesh   ground;   // 100x100 quad at y=0 (water plane, scaled per draw)
     Mesh   kar98;    // scoped bolt-action rifle, shared by both player views

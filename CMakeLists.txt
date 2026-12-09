@@ -22,8 +22,7 @@ set(SHARED_SOURCES
     src/net_common.cpp
     src/tree_scatter.cpp)
 
-set(CLIENT_SOURCES
-    src/main.cpp
+set(ENGINE_SOURCES
     src/settings_menu.cpp
     src/offline_teleport.cpp
     src/random_runner.cpp
@@ -46,6 +45,7 @@ set(CLIENT_SOURCES
     src/practice_deer_draw.cpp
     src/practice_deer_model.cpp
     src/skinned_animal_model.cpp
+    src/lobby_godzilla.cpp
     src/wolf_lab.cpp
     src/wolf_lab_tuning.cpp
     src/wolf_lab_draw.cpp
@@ -106,22 +106,28 @@ set(CLIENT_SOURCES
     src/footsteps.cpp
     src/footstep_sound.cpp)
 
-add_executable(game ${CLIENT_SOURCES} ${SHARED_SOURCES})
-target_include_directories(game PRIVATE src)
-target_link_libraries(game PRIVATE SDL2::SDL2 OpenGL::GL glm::glm)
+# engine_core: headless world/physics/net (no SDL/OpenGL). engine: client runtime.
+add_library(engine_core STATIC ${SHARED_SOURCES})
+target_include_directories(engine_core PUBLIC src)
+target_link_libraries(engine_core PUBLIC glm::glm)
 
-add_executable(server src/server_main.cpp src/server_fire.cpp src/server_rewind.cpp ${SHARED_SOURCES})
-target_include_directories(server PRIVATE src)
-target_link_libraries(server PRIVATE glm::glm)
+add_library(engine STATIC ${ENGINE_SOURCES})
+target_link_libraries(engine PUBLIC engine_core SDL2::SDL2 OpenGL::GL)
+
+add_executable(game src/main.cpp)
+target_link_libraries(game PRIVATE engine)
+
+add_executable(server src/server_main.cpp src/server_fire.cpp src/server_rewind.cpp)
+target_link_libraries(server PRIVATE engine_core)
 
 if(APPLE)
     enable_language(OBJCXX)
     find_library(FPS_METAL_FRAMEWORK Metal REQUIRED)
     find_library(FPS_FOUNDATION_FRAMEWORK Foundation REQUIRED)
-    target_sources(game PRIVATE src/metal_canopy.mm)
-    set_target_properties(game PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
-    target_compile_options(game PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-    target_link_libraries(game PRIVATE ${FPS_METAL_FRAMEWORK} ${FPS_FOUNDATION_FRAMEWORK})
+    target_sources(engine PRIVATE src/metal_canopy.mm)
+    set_target_properties(engine PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
+    target_compile_options(engine PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    target_link_libraries(engine PUBLIC ${FPS_METAL_FRAMEWORK} ${FPS_FOUNDATION_FRAMEWORK})
     add_executable(metal_forest EXCLUDE_FROM_ALL tools/metal/forest.mm
         src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     set_target_properties(metal_forest PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
@@ -131,11 +137,22 @@ if(APPLE)
 endif()
 
 if(WIN32)
-    target_link_libraries(game PRIVATE ws2_32 psapi)
-    target_link_libraries(server PRIVATE ws2_32)
-    target_compile_definitions(game PRIVATE _WIN32_WINNT=0x0601)
-    target_compile_definitions(server PRIVATE _WIN32_WINNT=0x0601)
+    target_link_libraries(engine_core PUBLIC ws2_32)
+    target_link_libraries(engine PUBLIC psapi)
+    target_compile_definitions(engine_core PUBLIC _WIN32_WINNT=0x0601)
 endif()
+
+# Each games/<name>/ folder becomes executable <name>, linked to the engine.
+file(GLOB GAME_DIRS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/*)
+foreach(dir ${GAME_DIRS})
+    if(IS_DIRECTORY ${dir})
+        get_filename_component(name ${dir} NAME)
+        file(GLOB_RECURSE srcs CONFIGURE_DEPENDS ${dir}/*.cpp)
+        add_executable(${name} ${srcs})
+        target_include_directories(${name} PRIVATE ${dir})
+        target_link_libraries(${name} PRIVATE engine)
+    endif()
+endforeach()
 
 # Copy shaders next to the binary. A standalone ALL target (not POST_BUILD) so a
 # shader-only edit still refreshes the copy — POST_BUILD skips when game doesn't relink.

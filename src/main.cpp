@@ -31,6 +31,7 @@
 #include "practice_runners.h"
 #include "practice_deer.h"
 #include "practice_wolf.h"
+#include "lobby_godzilla.h"
 #include "practice_targets.h"
 #include "wolf_lab.h"
 #include "offline_teleport.h"
@@ -157,7 +158,8 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
                         const float* crouchAnim, const float* adsAnim,
                         bool showHitboxes, bool fullMap, bool showHud,
                         bool thirdPerson, const Ragdoll* ragdolls, const PracticeDeer* deer,
-                        const PracticeWolf* wolf, const PracticePrey* prey, const WolfLab* lab) {
+                        const PracticeWolf* wolf, const PracticePrey* prey,
+                        const LobbyGodzilla* godzilla, const WolfLab* lab) {
     static const glm::vec3 COLOR_BLOB = {0.16f, 0.27f, 0.16f};  // ground, darkened
 
     static bool diagOnce = false;
@@ -175,6 +177,7 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
     if (deer) deer->draw(r, sunFr, false);
     if (wolf) wolf->draw(r, sunFr, false);
     if (prey) prey->draw(r, sunFr, false);
+    if (godzilla) godzilla->draw(r, sunFr);
     if (lab) lab->draw(r, sunFr);
     r.endShadowPass();
     gProfiler.endPass(PASS_SHADOW);
@@ -198,6 +201,7 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
     if (deer) deer->draw(r, camFr, showHitboxes);
     if (wolf) wolf->draw(r, camFr, showHitboxes);
     if (prey) prey->draw(r, camFr, showHitboxes);
+    if (godzilla) godzilla->draw(r, camFr);
     if (lab) lab->draw(r, camFr);
     gProfiler.endPass(PASS_WORLD);
     if (!diagOnce) printf("[diag] after world\n");
@@ -343,6 +347,9 @@ int main() {
     PracticeTargets practiceTargets;
     const PracticeBulletTarget deerTarget = deer.bulletTarget();
     if (deerEnabled && !getenv("FPS_DEER_SKELETON")) renderer.deerModel.init();
+    LobbyGodzilla godzilla;
+    const bool godzillaEnabled = getenv("FPS_NOGODZILLA") == nullptr && !lab.active;
+    if (godzillaEnabled) renderer.godzillaModel.init("godzilla");
     offline.usedMask = 0b11;              // slot 0 = self, slot 1 = dummy
     static GameState display;             // what gets rendered when online
 
@@ -381,6 +388,7 @@ int main() {
         if (deerEnabled && gMapId == MAP_LOBBY) deer.reset(spawn0);
         if (wolfEnabled && gMapId == MAP_LOBBY) wolf.reset(spawn0);
         if (preyEnabled && gMapId == MAP_LOBBY) prey.reset(spawn0);
+        if (godzillaEnabled && gMapId == MAP_LOBBY) godzilla.reset();
         if (lab.active && gMapId == MAP_LOBBY) lab.init(spawn0);
         offline.players[0] = Player{};
         offline.players[1] = Player{};
@@ -788,6 +796,7 @@ int main() {
                     prey.tick(FIXED_DT, wolfNearer ? wolf.position() : self.pos, hasWolf && wolf.chasing());
                 }
                 if (hasWolf) wolf.tick(FIXED_DT, self, hasPrey ? &prey : nullptr);
+                if (godzillaEnabled && gMapId == MAP_LOBBY) godzilla.tick(FIXED_DT);
                 practiceTargets.count = 0;
                 if (hasDeer) practiceTargets.add(deerTarget);
                 if (hasWolf) practiceTargets.add(wolfTarget);
@@ -1066,6 +1075,7 @@ int main() {
                     !online && deerEnabled && gMapId == MAP_LOBBY ? &deer : nullptr,
                     !online && wolfEnabled && gMapId == MAP_LOBBY ? &wolf : nullptr,
                     !online && preyEnabled && gMapId == MAP_LOBBY ? &prey : nullptr,
+                    !online && godzillaEnabled && gMapId == MAP_LOBBY ? &godzilla : nullptr,
                     labOn ? &lab : nullptr);
         if (const char* labShot = labOn ? lab.takeSnapshot() : nullptr) dumpFrame(renderer, labShot);
         float renderMs = (float)(SDL_GetPerformanceCounter() - renderStart) * 1000.0f /

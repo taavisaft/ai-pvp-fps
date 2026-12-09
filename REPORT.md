@@ -1,11 +1,11 @@
 # REPORT
 - Project: AI PvP FPS
-- Date: 2026-12-08
+- Date: 2026-12-09
 - Status: active
-- Summary: From-scratch C++17/SDL2/OpenGL 16-player FPS with an 8×8 km offline training lobby.
+- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS and an 8×8 km offline lobby; games build on top from `games/`.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Added budgeted 3D tree detail inside the offline 8× scope. Fixed-camera medium at 2560×1440 averaged 25.04 ms before and 25.85 ms after. Earlier: layered meadow grass and directional audio.
-- Next: Check scope detail while panning across denser stands.
+- Done: Split build into `engine_core`/`engine` static libraries; `games/<name>/` folders auto-build as executables; added `games/starter` (walkable offline world). Earlier: 80 m walking Shin Godzilla in the lobby field.
+- Next: Copy `games/starter` to a new game folder and build a first vertical slice.
 - Blockers: none
 - Needs me: none
 - Revenue impact: none

@@ -46,6 +46,13 @@ Current guide, reviewed against source on 2026-09-05. Build a realistic, perform
 - Textured terrain, instanced vegetation/LOD/impostors, shadow map, sky/clouds, atmosphere presets, water, HUD, minimap, scoreboard, impact decals, audio, and cosmetic ragdolls exist. Both maps share one vegetation system: seven tree types with low-LOD meshes and per-species impostors, streamed meadow to 50 m, baked canopy/far-shadow map. The offline lobby is a 2×2 km training landscape (range at origin, pond at (0,184), wooded ridges): streamed meadow to 50 m, seven tree types with low-LOD meshes and per-species impostors, baked canopy/far-shadow map, pond mirror every second frame; see `docs/training-landscape-2026-09-17.md`.
 - C opens a host prompt and server browser scanning eight ports; it is not a blocking stdin prompt. H toggles hitboxes, not hosting.
 
+## Engine and games
+
+- `src/` is the engine: `engine_core` (headless world/physics/net) and `engine` (client runtime). `game` (`src/main.cpp`) and `server` link them.
+- Each `games/<name>/` folder builds executable `build/<name>` linked to `engine`. Start a game by copying `games/starter/`.
+- Game-specific code and content stay in `games/<name>/`. Add engine features only when a game needs them.
+- Build one target: `cmake --build build --target <name>`. Run from the repo root.
+
 ## Source ownership
 
 | Area | Files |
