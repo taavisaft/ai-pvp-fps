@@ -1,4 +1,5 @@
 // Client: ./build/game starts in the test lobby. Press C to join a server in-game.
+#include "animal_models.h"
 #include <SDL.h>
 #include <cstdio>
 #include <cstdlib>
@@ -338,18 +339,18 @@ int main() {
     const bool deerEnabled = getenv("FPS_NODEER") == nullptr && !lab.active;
     PracticeWolf wolf;
     const bool wolfEnabled = getenv("FPS_NOWOLF") == nullptr && !lab.active;
-    if ((wolfEnabled || lab.active) && !getenv("FPS_WOLF_BOXES")) renderer.wolfModel.init("wolf");
+    if ((wolfEnabled || lab.active) && !getenv("FPS_WOLF_BOXES")) gAnimalModels.wolf.init("wolf");
     const PracticeBulletTarget wolfTarget = wolf.bulletTarget();
     static PracticePrey prey;
     const bool preyEnabled = getenv("FPS_NOPREY") == nullptr && !lab.active;
     const PracticeBulletTarget preyTarget = prey.bulletTarget();
-    if (preyEnabled && !getenv("FPS_DEER_SKELETON")) renderer.preyModel.init();
+    if (preyEnabled && !getenv("FPS_DEER_SKELETON")) gAnimalModels.prey.init();
     PracticeTargets practiceTargets;
     const PracticeBulletTarget deerTarget = deer.bulletTarget();
-    if (deerEnabled && !getenv("FPS_DEER_SKELETON")) renderer.deerModel.init();
+    if (deerEnabled && !getenv("FPS_DEER_SKELETON")) gAnimalModels.deer.init();
     LobbyGodzilla godzilla;
     const bool godzillaEnabled = getenv("FPS_NOGODZILLA") == nullptr && !lab.active;
-    if (godzillaEnabled) renderer.godzillaModel.init("godzilla");
+    if (godzillaEnabled) gAnimalModels.godzilla.init("godzilla");
     offline.usedMask = 0b11;              // slot 0 = self, slot 1 = dummy
     static GameState display;             // what gets rendered when online
 
@@ -1133,6 +1134,7 @@ int main() {
     net.disconnect();
     audio.shutdown();
     traversal.finish();
+    gAnimalModels.destroy();
     renderer.shutdown();
     SDL_Quit();
     platformSocketCleanup();

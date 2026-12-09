@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(pvp_shooter CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 find_package(SDL2 REQUIRED)
 find_package(OpenGL REQUIRED)
@@ -25,32 +26,13 @@ set(SHARED_SOURCES
 set(ENGINE_SOURCES
     src/settings_menu.cpp
     src/offline_teleport.cpp
-    src/random_runner.cpp
-    src/practice_runners.cpp
-    src/practice_deer.cpp
-    src/practice_deer_follow.cpp
     src/animal_path.cpp
     src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp
     src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp
     src/quadruped_body.cpp
-    src/practice_wolf.cpp
-    src/practice_wolf_draw.cpp
-    src/practice_wolf_body.cpp
-    src/practice_wolf_hunt.cpp src/practice_wolf_attack.cpp src/practice_wolf_tactics.cpp
-    src/practice_prey.cpp
-    src/practice_prey_draw.cpp
     src/quadruped_ragdoll.cpp
     src/quadruped_contact.cpp
-    src/practice_deer_ragdoll.cpp
-    src/practice_deer_draw.cpp
-    src/practice_deer_model.cpp
     src/skinned_animal_model.cpp
-    src/lobby_godzilla.cpp
-    src/wolf_lab.cpp
-    src/wolf_lab_tuning.cpp
-    src/wolf_lab_draw.cpp
-    src/wolf_lab_menu.cpp
-    src/wolf_lab_actions.cpp
     src/player_visual.cpp
     src/anatomy_mesh.cpp
     src/player_visual_effects.cpp
@@ -114,12 +96,6 @@ target_link_libraries(engine_core PUBLIC glm::glm)
 add_library(engine STATIC ${ENGINE_SOURCES})
 target_link_libraries(engine PUBLIC engine_core SDL2::SDL2 OpenGL::GL)
 
-add_executable(game src/main.cpp)
-target_link_libraries(game PRIVATE engine)
-
-add_executable(server src/server_main.cpp src/server_fire.cpp src/server_rewind.cpp)
-target_link_libraries(server PRIVATE engine_core)
-
 if(APPLE)
     enable_language(OBJCXX)
     find_library(FPS_METAL_FRAMEWORK Metal REQUIRED)
@@ -142,10 +118,13 @@ if(WIN32)
     target_compile_definitions(engine_core PUBLIC _WIN32_WINNT=0x0601)
 endif()
 
-# Each games/<name>/ folder becomes executable <name>, linked to the engine.
+# Each games/<name>/ folder becomes executable <name>, linked to the engine,
+# unless it has its own CMakeLists.txt.
 file(GLOB GAME_DIRS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/games/*)
 foreach(dir ${GAME_DIRS})
-    if(IS_DIRECTORY ${dir})
+    if(EXISTS ${dir}/CMakeLists.txt)
+        add_subdirectory(${dir})
+    elseif(IS_DIRECTORY ${dir})
         get_filename_component(name ${dir} NAME)
         file(GLOB_RECURSE srcs CONFIGURE_DEPENDS ${dir}/*.cpp)
         add_executable(${name} ${srcs})
@@ -155,23 +134,23 @@ foreach(dir ${GAME_DIRS})
 endforeach()
 
 # Copy shaders next to the binary. A standalone ALL target (not POST_BUILD) so a
-# shader-only edit still refreshes the copy — POST_BUILD skips when game doesn't relink.
+# shader-only edit still refreshes the copy — POST_BUILD skips when pvp doesn't relink.
 add_custom_target(copy_shaders ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/shaders $<TARGET_FILE_DIR:game>/shaders)
-add_dependencies(copy_shaders game)
+        ${CMAKE_SOURCE_DIR}/shaders $<TARGET_FILE_DIR:pvp>/shaders)
+add_dependencies(copy_shaders pvp)
 
 # Refresh textures on asset-only edits too, just like shaders.
 add_custom_target(copy_textures ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/models/textures $<TARGET_FILE_DIR:game>/textures)
-add_dependencies(copy_textures game)
+        ${CMAKE_SOURCE_DIR}/models/textures $<TARGET_FILE_DIR:pvp>/textures)
+add_dependencies(copy_textures pvp)
 
 # Copy sound assets next to the binary (optional; synth fallback if absent)
 add_custom_target(copy_sounds ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_SOURCE_DIR}/sounds $<TARGET_FILE_DIR:game>/sounds)
-add_dependencies(copy_sounds game)
+        ${CMAKE_SOURCE_DIR}/sounds $<TARGET_FILE_DIR:pvp>/sounds)
+add_dependencies(copy_sounds pvp)
 
 
 include(CTest)
@@ -211,31 +190,31 @@ if(BUILD_TESTING)
     target_link_libraries(connect_prompt_input_tests PRIVATE SDL2::SDL2 glm::glm)
     add_test(NAME connect_prompt_input COMMAND connect_prompt_input_tests)
     add_executable(practice_runners_tests tests/practice_runners_tests.cpp
-        src/practice_runners.cpp src/random_runner.cpp src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
-    target_include_directories(practice_runners_tests PRIVATE src)
+        games/pvp/practice/practice_runners.cpp games/pvp/practice/random_runner.cpp src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+    target_include_directories(practice_runners_tests PRIVATE src games/pvp/practice)
     target_link_libraries(practice_runners_tests PRIVATE glm::glm)
     add_test(NAME practice_runners COMMAND practice_runners_tests)
     add_executable(practice_deer_tests tests/practice_deer_tests.cpp
-        src/practice_deer.cpp src/practice_deer_follow.cpp src/animal_path.cpp src/practice_deer_ragdoll.cpp src/physics.cpp src/projectiles.cpp
+        games/pvp/practice/practice_deer.cpp games/pvp/practice/practice_deer_follow.cpp src/animal_path.cpp games/pvp/practice/practice_deer_ragdoll.cpp src/physics.cpp src/projectiles.cpp
         src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp
         src/khrushchevka_details.cpp)
-    target_include_directories(practice_deer_tests PRIVATE src)
+    target_include_directories(practice_deer_tests PRIVATE src games/pvp/practice)
     target_link_libraries(practice_deer_tests PRIVATE glm::glm)
     add_test(NAME practice_deer COMMAND practice_deer_tests)
     add_executable(quadruped_gait_tests tests/quadruped_gait_tests.cpp
-        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp src/practice_wolf.cpp
-        src/practice_wolf_body.cpp src/practice_wolf_hunt.cpp src/practice_wolf_attack.cpp src/practice_wolf_tactics.cpp src/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
+        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp games/pvp/practice/practice_wolf.cpp
+        games/pvp/practice/practice_wolf_body.cpp games/pvp/practice/practice_wolf_hunt.cpp games/pvp/practice/practice_wolf_attack.cpp games/pvp/practice/practice_wolf_tactics.cpp games/pvp/practice/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
         src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp
         src/khrushchevka.cpp src/khrushchevka_details.cpp)
-    target_include_directories(quadruped_gait_tests PRIVATE src)
+    target_include_directories(quadruped_gait_tests PRIVATE src games/pvp/practice)
     target_link_libraries(quadruped_gait_tests PRIVATE glm::glm)
     add_test(NAME quadruped_gait COMMAND quadruped_gait_tests)
     add_executable(quadruped_ragdoll_tests tests/quadruped_ragdoll_tests.cpp
-        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp src/practice_wolf.cpp
-        src/practice_wolf_body.cpp src/practice_wolf_hunt.cpp src/practice_wolf_attack.cpp src/practice_wolf_tactics.cpp src/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
+        src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp games/pvp/practice/practice_wolf.cpp
+        games/pvp/practice/practice_wolf_body.cpp games/pvp/practice/practice_wolf_hunt.cpp games/pvp/practice/practice_wolf_attack.cpp games/pvp/practice/practice_wolf_tactics.cpp games/pvp/practice/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
         src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp
         src/khrushchevka.cpp src/khrushchevka_details.cpp)
-    target_include_directories(quadruped_ragdoll_tests PRIVATE src)
+    target_include_directories(quadruped_ragdoll_tests PRIVATE src games/pvp/practice)
     target_link_libraries(quadruped_ragdoll_tests PRIVATE glm::glm)
     add_test(NAME quadruped_ragdoll COMMAND quadruped_ragdoll_tests)
     add_executable(wolf_coverage tools/wolf/wolf_coverage.cpp
@@ -245,7 +224,7 @@ if(BUILD_TESTING)
     target_link_libraries(wolf_coverage PRIVATE glm::glm)
     add_executable(player_anim_tests tests/player_anim_tests.cpp
         src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
-    target_include_directories(player_anim_tests PRIVATE src)
+    target_include_directories(player_anim_tests PRIVATE src games/pvp/practice)
     target_link_libraries(player_anim_tests PRIVATE glm::glm)
     add_test(NAME player_anim COMMAND player_anim_tests)
     add_executable(benchmark_route_tests tests/benchmark_route_tests.cpp)
@@ -255,9 +234,9 @@ if(BUILD_TESTING)
     target_include_directories(pond_reflection_tests PRIVATE src)
     target_link_libraries(pond_reflection_tests PRIVATE glm::glm)
     add_test(NAME pond_reflection COMMAND pond_reflection_tests)
-    add_executable(server_fire_tests tests/server_fire_tests.cpp src/server_fire.cpp src/server_rewind.cpp
+    add_executable(server_fire_tests tests/server_fire_tests.cpp games/pvp/server/server_fire.cpp games/pvp/server/server_rewind.cpp
         src/physics.cpp src/projectiles.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
-    target_include_directories(server_fire_tests PRIVATE src)
+    target_include_directories(server_fire_tests PRIVATE src games/pvp/server)
     target_link_libraries(server_fire_tests PRIVATE glm::glm)
     add_test(NAME server_fire COMMAND server_fire_tests)
     add_executable(client_fire_tests tests/client_fire_tests.cpp src/network.cpp src/net_common.cpp)

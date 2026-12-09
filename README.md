@@ -93,7 +93,7 @@ lying) and it lies as it fell; it
 respawns after 12 s. With H, the bar
 above the neck shows motor strength (green standing, red fallen, yellow rising).
 
-A second deer (`src/practice_prey.*`) grazes 30-50 m from the spawn on the same gait engine
+A second deer (`games/pvp/practice/practice_prey.*`) grazes 30-50 m from the spawn on the same gait engine
 and active body, drawn with the skinned deer mesh. It flees the nearer of wolf and player.
 The deer notices threats gradually: nearness, movement (stillness hides), open sight lines
 (trees block), whether it is facing them, and whether it is grazing head-down or scanning.

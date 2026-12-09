@@ -48,8 +48,9 @@ Current guide, reviewed against source on 2026-09-05. Build a realistic, perform
 
 ## Engine and games
 
-- `src/` is the engine: `engine_core` (headless world/physics/net) and `engine` (client runtime). `game` (`src/main.cpp`) and `server` link them.
+- `src/` is the engine: `engine_core` (headless world/physics/net) and `engine` (client runtime). `server` links `engine_core`.
 - Each `games/<name>/` folder builds executable `build/<name>` linked to `engine`. Start a game by copying `games/starter/`.
+- `games/pvp/` is the PvP game: client target `pvp` (binary `build/game`), `server/`, and `practice/` (lobby animals, wolf lab, runners, Godzilla). A game folder with its own `CMakeLists.txt` is added as-is.
 - Game-specific code and content stay in `games/<name>/`. Add engine features only when a game needs them.
 - Build one target: `cmake --build build --target <name>`. Run from the repo root.
 
@@ -57,10 +58,10 @@ Current guide, reviewed against source on 2026-09-05. Build a realistic, perform
 
 | Area | Files |
 | --- | --- |
-| Build / client loop | `CMakeLists.txt`, `src/main.cpp` |
+| Build / client loop | `CMakeLists.txt`, `games/pvp/main.cpp` |
 | Shared gameplay / weapons | `src/game.h`, `src/weapon.h`, `src/physics.h/.cpp`, `src/projectiles.cpp` |
 | World / collision placement | `src/map.h`, `src/forest_site.h/.cpp`, `src/terrain.h`, `src/training_landscape.h`, `src/lobby_ground.h`, `src/tree_scatter.h/.cpp`, `src/tree_collision.h/.cpp`, `src/spatial.h` |
-| Server / transport / wire data | `src/server_main.cpp`, `src/server_fire.h/.cpp`, `src/server_rewind.h/.cpp`, `src/network.h/.cpp`, `src/net_common.h/.cpp`, `src/platform.h`, `src/protocol.h` |
+| Server / transport / wire data | `games/pvp/server/`, `src/network.h/.cpp`, `src/net_common.h/.cpp`, `src/platform.h`, `src/protocol.h` |
 | Rendering / terrain / plants | `src/renderer.h/.cpp`, `src/terrain_render.h/.cpp`, `src/vegetation.h/.cpp`, `src/renderer_passes.cpp`, `src/renderer_draw.cpp`, `src/renderer_world.cpp`, `src/renderer_landscape.cpp`, `src/vegetation_draw.cpp`, `src/veg_mesh.cpp`, `src/veg_meadow.cpp`, `src/veg_world_grass.cpp`, `src/meadow_mesh.cpp`, `src/training_*.cpp/.h`, `src/landscape_map.cpp`, `shaders/` |
 | Meshes / textures / materials | `src/mesh.h/.cpp`, `src/material.h/.cpp`, `src/texture.h/.cpp`, `src/gl_loader.h/.cpp` |
 | Characters / weapon pose | `src/playerpose.h`, `src/skeleton.h`, `src/player_mesh.h`, `src/player_visual.h/.cpp`, `src/uzi_mesh.h`, `tools/soldier/`, `src/weapon_visual.h`, `src/ragdoll.h` |

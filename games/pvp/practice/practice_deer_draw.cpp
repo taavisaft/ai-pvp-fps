@@ -1,3 +1,4 @@
+#include "animal_models.h"
 #include "practice_deer.h"
 #include "renderer.h"
 #include <glm/gtc/matrix_transform.hpp>
@@ -12,7 +13,7 @@ void PracticeDeer::draw(Renderer& renderer, const Frustum& frustum, bool hitboxe
         return;
 
     const bool shadow = renderer.active == &renderer.depthShader;
-    if (renderer.deerModel.available()) {
+    if (gAnimalModels.deer.available()) {
         PracticeDeerModel::Rig pose{{ {joints[Pelvis], joints[Chest]}, {joints[Chest], joints[NeckBase]},
                                      {joints[NeckBase], joints[Poll]}, {joints[Poll], joints[Muzzle]} }};
         int bone = 4;
@@ -20,7 +21,7 @@ void PracticeDeer::draw(Renderer& renderer, const Frustum& frustum, bool hitboxe
             for (int segment = 0; segment < 3; ++segment, ++bone)
                 pose[bone] = {joints[hip + segment], joints[hip + segment + 1]};
         glm::vec3 side = joints[FrontRight] - joints[FrontLeft] + joints[HindRight] - joints[HindLeft];
-        renderer.deerModel.draw(renderer, pose, side, clock, graze);
+        gAnimalModels.deer.draw(renderer, pose, side, clock, graze);
         if (!shadow && hitboxes && !dead) {
             for (const Bone& bone : bones) {
                 HitRegion box = region(bone);

@@ -4,7 +4,7 @@
 - Status: active
 - Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS and an 8×8 km offline lobby; games build on top from `games/`.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Split build into `engine_core`/`engine` static libraries; `games/<name>/` folders auto-build as executables; added `games/starter` (walkable offline world). Earlier: 80 m walking Shin Godzilla in the lobby field.
+- Done: Split build into `engine_core`/`engine` static libraries; `games/<name>/` folders auto-build as executables; PvP client, server and practice/lobby animals moved to `games/pvp` (binaries still `build/game`, `build/server`); added `games/starter` (walkable offline world). Earlier: 80 m walking Shin Godzilla in the lobby field.
 - Next: Copy `games/starter` to a new game folder and build a first vertical slice.
 - Blockers: none
 - Needs me: none

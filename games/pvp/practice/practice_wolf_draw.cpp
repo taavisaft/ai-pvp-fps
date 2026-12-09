@@ -1,3 +1,4 @@
+#include "animal_models.h"
 #include "practice_wolf.h"
 #include "renderer.h"
 #include "terrain.h"
@@ -111,8 +112,8 @@ static void drawSkinned(Renderer& r, SkinnedAnimalModel& model, const glm::vec3*
 
 void drawWolfBody(Renderer& r, const glm::vec3* j, float jaw, float ears) {
     glm::vec3 side = j[J::FrontRight] - j[J::FrontLeft] + j[J::HindRight] - j[J::HindLeft];
-    if (r.wolfModel.available() && r.wolfModel.boneCount() == 26)
-        drawSkinned(r, r.wolfModel, j, -side, jaw, ears);
+    if (gAnimalModels.wolf.available() && gAnimalModels.wolf.boneCount() == 26)
+        drawSkinned(r, gAnimalModels.wolf, j, -side, jaw, ears);
     else drawBoxes(r, j, side);
 }
 

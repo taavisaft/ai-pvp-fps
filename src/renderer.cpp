@@ -193,10 +193,6 @@ void Renderer::toggleWireframe() {
 }
 
 void Renderer::shutdown() {
-    deerModel.destroy();
-    preyModel.destroy();
-    wolfModel.destroy();
-    godzillaModel.destroy();
     destroyLandscape();
     veg.destroy();
     materials.destroy();

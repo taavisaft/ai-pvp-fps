@@ -1,3 +1,4 @@
+#include "animal_models.h"
 #include "practice_prey.h"
 #include "renderer.h"
 #include <cstdio>
@@ -22,7 +23,7 @@ void PracticePrey::draw(Renderer& r, const Frustum& frustum, bool debug) const {
     for (const glm::vec3& p : j) { low = glm::min(low, p); high = glm::max(high, p); }
     if (!frustum.aabbVisible((low + high) * .5f, (high - low) * .5f + glm::vec3(.4f))) return;
 
-    if (r.preyModel.available()) {
+    if (gAnimalModels.prey.available()) {
         // The skinned rig names legs from the deer's other side: swap left and right.
         PracticeDeerModel::Rig rig{{ {j[J::Pelvis], j[J::Chest]}, {j[J::Chest], j[J::NeckBase]},
                                      {j[J::NeckBase], j[J::Head]}, {j[J::Head], j[J::Muzzle]} }};
@@ -30,7 +31,7 @@ void PracticePrey::draw(Renderer& r, const Frustum& frustum, bool debug) const {
         for (int hip : {J::FrontRight, J::FrontLeft, J::HindRight, J::HindLeft})
             for (int k = 0; k < 3; ++k, ++bone) rig[bone] = {j[hip + k], j[hip + k + 1]};
         glm::vec3 side = j[J::FrontLeft] - j[J::FrontRight] + j[J::HindLeft] - j[J::HindRight];
-        r.preyModel.draw(r, rig, side, clock, mode == Graze ? 1.f : 0.f);
+        gAnimalModels.prey.draw(r, rig, side, clock, mode == Graze ? 1.f : 0.f);
     } else {
         for (int i = 0; i < body.boneCount; ++i)
             r.drawCubeModel(span(j[body.links[i].a], j[body.links[i].b], i == 0 ? .3f : .07f), {.55f, .40f, .27f});

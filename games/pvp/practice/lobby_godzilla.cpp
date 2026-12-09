@@ -1,3 +1,4 @@
+#include "animal_models.h"
 #include "lobby_godzilla.h"
 #include "renderer.h"
 #include "skinned_animal_model.h"
@@ -66,11 +67,11 @@ void LobbyGodzilla::tick(float dt) {
 }
 
 void LobbyGodzilla::draw(Renderer& r, const Frustum& frustum) const {
-    if (!r.godzillaModel.available() || r.godzillaModel.boneCount() != BONE_COUNT) return;
+    if (!gAnimalModels.godzilla.available() || gAnimalModels.godzilla.boneCount() != BONE_COUNT) return;
     if (!frustum.sphereVisible(pos + glm::vec3(0.0f, 36.0f, 0.0f), 175.0f)) return;
 
     using Span = SkinnedAnimalModel::Span;
-    const SkinnedAnimalModel& m = r.godzillaModel;
+    const SkinnedAnimalModel& m = gAnimalModels.godzilla;
 
     Span pose[BONE_COUNT];
     glm::vec3 side[BONE_COUNT];
@@ -192,5 +193,5 @@ void LobbyGodzilla::draw(Renderer& r, const Frustum& frustum) const {
         side[i] = rotY(side[i], yawRad);
     }
 
-    r.godzillaModel.draw(r, pose, side);
+    gAnimalModels.godzilla.draw(r, pose, side);
 }

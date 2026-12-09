@@ -13,7 +13,6 @@
 #include "vegetation.h"
 #include "khrushchevka_visual.h"
 #include "imported_uzi.h"
-#include "practice_deer_model.h"
 #include "skinned_animal_model.h"
 
 struct Box;  // map.h; for the satellite map-texture bake
@@ -94,10 +93,6 @@ struct Renderer {
     }
     void setAtmosphere(int preset);   // sets every palette field above
     void setShadowMapSize(int size);  // recreate sun shadow map (quality tier)
-    PracticeDeerModel deerModel;
-    PracticeDeerModel preyModel;   // second instance: its own skinning cache
-    SkinnedAnimalModel wolfModel;
-    SkinnedAnimalModel godzillaModel;
     Mesh   cube;     // unit cube, scaled per draw
     Mesh   ground;   // 100x100 quad at y=0 (water plane, scaled per draw)
     Mesh   kar98;    // scoped bolt-action rifle, shared by both player views
