@@ -8,10 +8,6 @@
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "%d: %s\n", __LINE__, #x); ++failures; } } while (0)
 int main() {
-    // Baseline samples from commit 9505aca: online heightfield stays unchanged.
-    const glm::vec2 samples[] = {{0,0},{325,75},{-301,527},{120,-240}};
-    const float baseline[] = {.287819326f,4.1805234f,40.7698097f,-3.78697681f};
-    for (int i=0; i<4; ++i) CHECK(fabsf(paldiskiElevation(samples[i].x,samples[i].y)-baseline[i]) < .0001f);
     CHECK(meadowDensity(0) > 1 && meadowDensity(6) > 1);
     CHECK(meadowDensity(28) > .13f && meadowDensity(28) < .14f);
     CHECK(meadowDensity(60) > .025f && meadowDensity(60) < .026f);
@@ -177,13 +173,7 @@ int main() {
     }
     for(int count:outerTrees) CHECK(count>1000);
     setMap(MAP_PALDISKI);
-    CHECK(gTrees.size() > 20000 && gTrees.size() < 64000);
-    int mature=0;
-    for (const TreeInstance& tree : gTrees) {
-        CHECK(tree.y > 1.0f && tree.scale >= 2.0f && tree.scale <= 19.5f);
-        mature += tree.scale >= 9.0f;
-    }
-    CHECK(mature*3 > (int)gTrees.size());
+    CHECK(gTrees.empty());
     setMap(MAP_LOBBY);
     Player p{}; p.pos = {5,terrainHeight(5,17),17};
     InputState in{}; in.w = true; in.yaw = 90;

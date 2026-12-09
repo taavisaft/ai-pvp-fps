@@ -50,7 +50,7 @@ void Renderer::setAtmosphere(int preset) {
         if (gMapId == MAP_LOBBY) {
             sunDir     = glm::normalize(glm::vec3(0.76f, 0.27f, -0.50f));
             sunColor   = {1.08f, 0.90f, 0.70f};
-            // Retain low evening light with Paldiski-like restrained greens.
+            // Retain low evening light with restrained greens.
             exposure = 0.92f; saturation = 0.90f;
             skyHorizon = {0.90f, 0.80f, 0.66f};
             fogDist = 1250.0f; fogHeightAmt = 0.90f;

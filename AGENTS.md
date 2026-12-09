@@ -38,12 +38,12 @@ Current guide, reviewed against source on 2026-09-05. Build a realistic, perform
 - `game` client and `server` executable; 16-player drop-in FFA, 100 HP, three-second respawn. No rounds or victory condition.
 - 60 Hz authoritative simulation and 20 Hz snapshots. Raw UDP defaults to port 7777; `FPS_PORT` is reserved for isolated test servers.
 - Protocol v4 and world revision live in `src/protocol.h`. Snapshots contain all 16 player slots plus an occupied-slot mask and up to 63 bullet records; only the bullet tail is truncated. Simulation has 256 bullet slots.
-- Paldiski is the online map, approximately 2×2 km (±1024 m). Offline launch starts in the separate training lobby. Old warehouse/field maps are removed.
-- Shared terrain and tree scatter drive server/client placement. Tree trunks block movement and swept bullets; bullet collision matches the visible taper, while movement keeps a wider cylinder. Paldiski is nature-only, with no forestry shelter or timber cover; the lobby has practice cover and a hunting stand.
+- Paldiski is the online map: an empty flat 100×100 m area (±50 m, y=0, `TERRAIN_OFF`), no trees, water or structures. Do not use it as a reference for building maps. Offline launch starts in the separate training lobby. Old warehouse/field maps are removed.
+- Shared terrain and tree scatter drive server/client placement. Tree trunks block movement and swept bullets; bullet collision matches the visible taper, while movement keeps a wider cylinder. The lobby has practice cover and a hunting stand.
 - Sprint, jump, crouch, lean, ADS, Uzi/Glock, preserved per-weapon ammo, manual/automatic reload, sticky recoil, swept projectile collision, drag/falloff, posed regional hitboxes, and target rewind exist.
 - Client prediction currently smooths position corrections; it does not replay acknowledged/unacknowledged input history. Shot cadence, bounded queues and state epochs are enforced by `server_fire.cpp`; broader packet validation/rate limits remain unfinished.
 - Segmented Blender-authored tactical soldier and classic Uzi use normals/material vertex data, local camouflage, and reduced meshes beyond 15 m. The Uzi is shared by first-/third-person views; gameplay hitboxes are unchanged. Editable source and export instructions: `tools/soldier/README.md`. No skinned deformation or magazine/reload animation yet.
-- Textured terrain, instanced vegetation/LOD/impostors, shadow map, sky/clouds, atmosphere presets, water, HUD, minimap, scoreboard, impact decals, audio, and cosmetic ragdolls exist. Both maps share one vegetation system: seven tree types with low-LOD meshes and per-species impostors, streamed meadow to 50 m, baked canopy/far-shadow map. The offline lobby is a 2×2 km training landscape (range at origin, pond at (0,184), wooded ridges): streamed meadow to 50 m, seven tree types with low-LOD meshes and per-species impostors, baked canopy/far-shadow map, pond mirror every second frame; see `docs/training-landscape-2026-09-17.md`.
+- Textured terrain, instanced vegetation/LOD/impostors, shadow map, sky/clouds, atmosphere presets, water, HUD, minimap, scoreboard, impact decals, audio, and cosmetic ragdolls exist. The lobby and wolf maps share one vegetation system: seven tree types with low-LOD meshes and per-species impostors, streamed meadow to 50 m, baked canopy/far-shadow map. The offline lobby is a 2×2 km training landscape (range at origin, pond at (0,184), wooded ridges): streamed meadow to 50 m, seven tree types with low-LOD meshes and per-species impostors, baked canopy/far-shadow map, pond mirror every second frame; see `docs/training-landscape-2026-09-17.md`.
 - C opens a host prompt and server browser scanning eight ports; it is not a blocking stdin prompt. H toggles hitboxes, not hosting.
 
 ## Engine and games
@@ -62,7 +62,7 @@ Current guide, reviewed against source on 2026-09-05. Build a realistic, perform
 | --- | --- |
 | Build / client loop | `CMakeLists.txt`, `games/pvp/main.cpp` |
 | Shared gameplay / weapons | `src/game.h`, `src/weapon.h`, `src/physics.h/.cpp`, `src/projectiles.cpp` |
-| World / collision placement | `src/map.h`, `src/forest_site.h/.cpp`, `src/terrain.h`, `src/training_landscape.h`, `src/lobby_ground.h`, `src/tree_scatter.h/.cpp`, `src/tree_collision.h/.cpp`, `src/spatial.h` |
+| World / collision placement | `src/map.h`, `src/terrain.h`, `src/training_landscape.h`, `src/lobby_ground.h`, `src/tree_scatter.h/.cpp`, `src/tree_collision.h/.cpp`, `src/spatial.h` |
 | Server / transport / wire data | `games/pvp/server/`, `src/network.h/.cpp`, `src/net_common.h/.cpp`, `src/platform.h`, `src/protocol.h` |
 | Rendering / terrain / plants | `src/renderer.h/.cpp`, `src/terrain_render.h/.cpp`, `src/vegetation.h/.cpp`, `src/renderer_passes.cpp`, `src/renderer_draw.cpp`, `src/renderer_world.cpp`, `src/renderer_landscape.cpp`, `src/vegetation_draw.cpp`, `src/veg_mesh.cpp`, `src/veg_meadow.cpp`, `src/veg_world_grass.cpp`, `src/meadow_mesh.cpp`, `src/training_*.cpp/.h`, `src/landscape_map.cpp`, `shaders/` |
 | Meshes / textures / materials | `src/mesh.h/.cpp`, `src/material.h/.cpp`, `src/texture.h/.cpp`, `src/gl_loader.h/.cpp` |
@@ -80,7 +80,6 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 One build folder, always Release. Performance comparisons:
 
 ```sh
-FPS_REF=forest FPS_QUALITY=medium FPS_BENCH=1 ./build/game
 FPS_REF=meadow FPS_QUALITY=medium FPS_BENCH=1 ./build/game   # training: meadow|pond|canopy|range
 FPS_BENCH_ROUTE=build/traversal.csv FPS_QUALITY=medium ./build/game  # native-resolution camera traversal
 ```

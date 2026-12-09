@@ -45,18 +45,18 @@ their own sky.
 
 ```bash
 # Automated fixed forest view: 300 warmup frames, then 600 measured frames
-FPS_REF=forest FPS_QUALITY=medium FPS_BENCH=1 ./build/game
+FPS_REF=meadow FPS_QUALITY=medium FPS_BENCH=1 ./build/game
 
 # Capture the bog view at frame 60 and exit (use an absolute output path)
-FPS_REF=bog FPS_PERF=1 FPS_SHOT=/tmp/fps-bog.ppm ./build/game
+FPS_REF=pond FPS_PERF=1 FPS_SHOT=/tmp/fps-pond.ppm ./build/game
 
 # Scripted self capture: letters w=forward s=sprint c=crouch j=jump (offline). FPS_SHOT/FPS_BENCH runs ignore live input.
 # Drop FPS_TPP for the first-person body view; FPS_NOVIEWMODEL=1 hides your own body.
 FPS_TPP=1 FPS_MOVE=ws FPS_YAW=270 FPS_NOHUD=1 FPS_SHOT=/tmp/run.ppm FPS_SHOT_FRAME=260 ./build/game
 ```
 
-`FPS_REF` presets: `shore`, `bog`, `forest`, `ridge`, `golden`. A reference preset
-selects Paldiski offline. `FPS_QUALITY` accepts `low`, `medium` (default), or `high`;
+`FPS_REF` presets are listed in `src/perf.cpp`; `paldiski` selects the flat
+Paldiski map offline, the rest the lobby. `FPS_QUALITY` accepts `low`, `medium` (default), or `high`;
 `FPS_PERF=1` shows CPU pass timings and vegetation counts. Automated captures and
 benchmarks pin the camera; ordinary reference launches remain controllable.
 `FPS_REF=all` currently selects the first preset only; it does not capture a suite.
@@ -78,6 +78,6 @@ On Ubuntu/Debian: `sudo apt install cmake build-essential libsdl2-dev libgl1-mes
 
 ## Repository media
 
-The README screenshot was captured directly at 2560×1440, high quality, golden-hour lighting, with the HUD hidden. Reproduce it with `FPS_MAP=paldiski FPS_POS=-293,531 FPS_YAW=32 FPS_PITCH=-3 FPS_ATMO=golden FPS_NOHUD=1 FPS_QUALITY=high FPS_SHOT_FRAME=300 FPS_SHOT=/tmp/hero.ppm ./build/game`. JPEG compression is the only image processing.
+The README screenshot shows the removed Paldiski landscape and cannot be reproduced.
 
 The 50-second silent preview contains five scripted, ten-second sequences rendered by the game: the hilltop, forest-edge movement, soldier stance, golden forest, and aiming/firing. A temporary capture executable used the existing Release object files, fixed 30 Hz capture steps and direct framebuffer output to FFmpeg. The shipped game was not changed for filming. The video is an offline visual demonstration, not multiplayer footage or a performance measurement.

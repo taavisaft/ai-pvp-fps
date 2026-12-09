@@ -155,12 +155,9 @@ void Vegetation::buildTrees() {
     if (gTrees.empty()) buildTreeColliders();   // safety if drawn before a setMap
     trees.reserve(gTrees.size());
     for (const TreeInstance& g : gTrees) {
-        float biome = gMapId == MAP_LOBBY ? trainingForest(g.x, g.z)
-                    : gMapId == MAP_WOLF  ? wolfForest(g.x, g.z)
-                                          : pineForestBiome(g.x, g.z);
+        float biome = gMapId == MAP_LOBBY ? trainingForest(g.x, g.z) : wolfForest(g.x, g.z);
         int type = gMapId == MAP_LOBBY ? trainingTreeType(g.x, g.z)
-                 : gMapId == MAP_WOLF  ? wolfTreeType(g.x, g.z, biome)
-                                       : taigaTreeType(g.x, g.z, biome);
+                                       : wolfTreeType(g.x, g.z, biome);
         float interior = fminf(1.0f, fmaxf(0.0f, (biome - .58f) / .30f));
         trees.push_back({{g.x, g.y, g.z}, g.scale, g.yaw, g.tint, (uint8_t)type, interior});
     }
@@ -205,15 +202,16 @@ void Vegetation::buildBushes() {
             bushGrid.insert(bushes[i].pos.x,bushes[i].pos.z,i);
         return;
     }
+    if (gMapId != MAP_WOLF) return;   // Paldiski is empty
     const float half = gArenaHalf;
-    const float STEP = gMapId == MAP_WOLF ? 11.0f : 7.0f;
-    const float maxH = gMapId == MAP_WOLF ? 420.0f : 95.0f;
+    const float STEP = 11.0f;
+    const float maxH = 420.0f;
     const int n = (int)(2.0f * half / STEP);
     for (int iz = 0; iz < n; iz++)
         for (int ix = 0; ix < n; ix++) {
             float x = -half + (ix + 0.5f) * STEP + (mapRand(ix, iz, 51) - 0.5f) * (STEP * 0.85f);
             float z = -half + (iz + 0.5f) * STEP + (mapRand(ix, iz, 52) - 0.5f) * (STEP * 0.85f);
-            float b = gMapId == MAP_WOLF ? wolfForest(x, z) : pineForestBiome(x, z);
+            float b = wolfForest(x, z);
             float dens = b * (1.0f - b) * 2.4f + 0.028f;
             if (mapRand(ix, iz, 53) > dens) continue;
             float h = terrainHeight(x, z);

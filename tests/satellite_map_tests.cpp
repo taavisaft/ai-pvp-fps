@@ -19,20 +19,7 @@ int main() {
     CHECK(bakeSatelliteMap(rgb.data(),heights.data(),side,gArenaHalf,nullptr,0));
     CHECK(bakeSatelliteMap(base.data(),heights.data(),side,gArenaHalf,nullptr,0));
     CHECK(rgb==base);
-    int wet=0,dry=0;
-    for(int z=0;z<side;z+=7) for(int x=0;x<side;x+=7) {
-        int i=z*side+x;
-        float wx=-gArenaHalf+(x+.5f)*2*gArenaHalf/side;
-        float wz=-gArenaHalf+(z+.5f)*2*gArenaHalf/side;
-        CHECK(heights[i]==terrainHeight(wx,wz));
-        if(wx<-900) {
-            CHECK(heights[i]<0);
-            CHECK(rgb[i*3+2]>rgb[i*3]);
-            ++wet;
-        }
-        if(wx>0 && heights[i]>1) ++dry;
-    }
-    CHECK(wet>50 && dry>100);
+    for(float h:heights) CHECK(h==0);   // flat, no water
 
     // Isolate a real crown at an asymmetric location: +Z must be the upper UV
     // row, and X/Z must not be transposed. Adding a tree cannot move the ground.

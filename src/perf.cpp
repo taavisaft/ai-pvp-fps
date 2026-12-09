@@ -126,16 +126,7 @@ ScopedBuildTimer::~ScopedBuildTimer() {
 }
 
 static const RefCameraPreset kRefCameras[] = {
-    // Shore: wade line on the Baltic, looking west into the sea.
-    {"shore",   {-720.0f, 0.0f, 180.0f},  -95.0f, -4.0f,  Renderer::ATMO_CLEAR},
-    // Bog meadow: primary hilltop spawn area, dense olive ground + treeline ring.
-    {"bog",     {-301.0f, 0.0f, 527.0f}, -130.0f, -8.0f,  Renderer::ATMO_OVERCAST},
-    // Forest interior: mid-taiga spruce stand.
-    {"forest",  {120.0f, 0.0f, -240.0f},  35.0f,  -2.0f,  Renderer::ATMO_CLEAR},
-    // Ridge vista: high ground looking east toward the mountain backdrop.
-    {"ridge",   {-80.0f, 0.0f, 640.0f},   55.0f,  -6.0f,  Renderer::ATMO_CLEAR},
-    // Golden hour: same ridge, warm light.
-    {"golden",  {-80.0f, 0.0f, 640.0f},   55.0f,  -6.0f,  Renderer::ATMO_GOLDEN},
+    {"paldiski", {0.0f, 0.0f, 40.0f},    0.0f,  -6.0f,  Renderer::ATMO_CLEAR},
     {"meadow",  {0.0f, 0.0f, 136.0f},     90.0f,  -8.0f,  Renderer::ATMO_GOLDEN, true},
     {"pond",    {-46.0f, 0.0f, 140.0f},   48.0f,  -6.0f,  Renderer::ATMO_GOLDEN, true},
     {"canopy",  {0.0f, 0.0f, 620.0f},    270.0f,  -6.0f,  Renderer::ATMO_GOLDEN, true},

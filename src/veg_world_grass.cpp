@@ -34,9 +34,7 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
                (naturePreviewBareGround(x,z)>mapRand(key,tz,218) ||
                 hypotf(x-NATURE_MEADOW_X,z-NATURE_MEADOW_Z)<1.5f)) continue;
             if(trainingPondRadius(x,z)<1.8f && h<TRAINING_POND_Y+.12f) continue;
-        } else if(gMapId==MAP_WOLF) {
-            if(h<1.95f || h>520.0f) continue;
-        } else if(h<1.25f || h>115.0f) continue;
+        } else if(h<1.95f || h>520.0f) continue;   // MAP_WOLF
         bool blocked=false;
         for(int k=0;k<boxCount;++k) {
             const Box& b=gMapBoxes[boxes[k]];
@@ -47,7 +45,7 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
         if(blocked) continue;
         glm::vec3 n=glm::normalize(glm::vec3(terrainHeight(x-.25f,z)-terrainHeight(x+.25f,z),
                                             .5f,terrainHeight(x,z-.25f)-terrainHeight(x,z+.25f)));
-        // Same slope, dirt and pine masks used by the Paldiski terrain material.
+        // Slope, dirt and woodland masks.
         float slope=(1-n.y)*6+(vegFbm(x*.06f,z*.06f)-.5f)*.10f;
         float rock=lobbySmooth(.30f,.55f,slope);
         float dirt=lobbySmooth(.52f,.70f,vegFbm(x*.004f,z*.004f))*.35f;

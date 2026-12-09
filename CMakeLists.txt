@@ -19,7 +19,7 @@ set(SHARED_SOURCES
     src/physics.cpp
     src/projectiles.cpp
     src/tree_collision.cpp
-    src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp
+    src/khrushchevka.cpp src/khrushchevka_details.cpp
     src/net_common.cpp
     src/tree_scatter.cpp)
 
@@ -107,7 +107,7 @@ if(APPLE)
     target_compile_options(engine PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     target_link_libraries(engine PUBLIC ${FPS_METAL_FRAMEWORK} ${FPS_FOUNDATION_FRAMEWORK})
     add_executable(metal_forest EXCLUDE_FROM_ALL tools/metal/forest.mm
-        src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     set_target_properties(metal_forest PROPERTIES OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
     target_compile_options(metal_forest PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     target_include_directories(metal_forest PRIVATE src)
@@ -162,23 +162,23 @@ if(BUILD_TESTING)
     target_link_libraries(uzi_effects_tests PRIVATE glm::glm)
     add_test(NAME uzi_effects COMMAND uzi_effects_tests)
     add_executable(offline_teleport_tests tests/offline_teleport_tests.cpp src/offline_teleport.cpp
-        src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(offline_teleport_tests PRIVATE src)
     target_link_libraries(offline_teleport_tests PRIVATE glm::glm)
     add_test(NAME offline_teleport COMMAND offline_teleport_tests)
     add_executable(satellite_map_tests tests/satellite_map_tests.cpp src/satellite_map.cpp
-        src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(satellite_map_tests PRIVATE src)
     target_link_libraries(satellite_map_tests PRIVATE glm::glm)
     add_test(NAME satellite_map COMMAND satellite_map_tests)
     add_executable(khrushchevka_tests tests/khrushchevka_tests.cpp
-        src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp
+        src/physics.cpp src/tree_scatter.cpp
         src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(khrushchevka_tests PRIVATE src)
     target_link_libraries(khrushchevka_tests PRIVATE glm::glm)
     add_test(NAME khrushchevka COMMAND khrushchevka_tests)
     add_executable(footsteps_tests tests/footsteps_tests.cpp src/footstep_sound.cpp
-        src/audio.cpp src/audio_mixer.cpp src/footsteps.cpp src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/audio.cpp src/audio_mixer.cpp src/footsteps.cpp src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(footsteps_tests PRIVATE src)
     target_link_libraries(footsteps_tests PRIVATE SDL2::SDL2 glm::glm)
     add_test(NAME footsteps COMMAND footsteps_tests)
@@ -192,13 +192,13 @@ if(BUILD_TESTING)
     target_link_libraries(connect_prompt_input_tests PRIVATE SDL2::SDL2 glm::glm)
     add_test(NAME connect_prompt_input COMMAND connect_prompt_input_tests)
     add_executable(practice_runners_tests tests/practice_runners_tests.cpp
-        games/pvp/practice/practice_runners.cpp games/pvp/practice/random_runner.cpp src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        games/pvp/practice/practice_runners.cpp games/pvp/practice/random_runner.cpp src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(practice_runners_tests PRIVATE src games/pvp/practice)
     target_link_libraries(practice_runners_tests PRIVATE glm::glm)
     add_test(NAME practice_runners COMMAND practice_runners_tests)
     add_executable(practice_deer_tests tests/practice_deer_tests.cpp
         games/pvp/practice/practice_deer.cpp games/pvp/practice/practice_deer_follow.cpp src/animal_path.cpp games/pvp/practice/practice_deer_ragdoll.cpp src/physics.cpp src/projectiles.cpp
-        src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp
+        src/tree_collision.cpp src/tree_scatter.cpp src/khrushchevka.cpp
         src/khrushchevka_details.cpp)
     target_include_directories(practice_deer_tests PRIVATE src games/pvp/practice)
     target_link_libraries(practice_deer_tests PRIVATE glm::glm)
@@ -206,7 +206,7 @@ if(BUILD_TESTING)
     add_executable(quadruped_gait_tests tests/quadruped_gait_tests.cpp
         src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp games/pvp/practice/practice_wolf.cpp
         games/pvp/practice/practice_wolf_body.cpp games/pvp/practice/practice_wolf_hunt.cpp games/pvp/practice/practice_wolf_attack.cpp games/pvp/practice/practice_wolf_tactics.cpp games/pvp/practice/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
-        src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp
+        src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp
         src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(quadruped_gait_tests PRIVATE src games/pvp/practice)
     target_link_libraries(quadruped_gait_tests PRIVATE glm::glm)
@@ -214,7 +214,7 @@ if(BUILD_TESTING)
     add_executable(quadruped_ragdoll_tests tests/quadruped_ragdoll_tests.cpp
         src/quadruped_gait.cpp src/quadruped_leg.cpp src/quadruped_species.cpp src/quadruped_action.cpp src/wolf_actions.cpp src/wolf_profiles.cpp src/wolf_rest.cpp src/quadruped_rest.cpp src/quadruped_body.cpp src/quadruped_ragdoll.cpp src/quadruped_contact.cpp games/pvp/practice/practice_wolf.cpp
         games/pvp/practice/practice_wolf_body.cpp games/pvp/practice/practice_wolf_hunt.cpp games/pvp/practice/practice_wolf_attack.cpp games/pvp/practice/practice_wolf_tactics.cpp games/pvp/practice/practice_prey.cpp src/animal_path.cpp src/projectiles.cpp
-        src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp
+        src/physics.cpp src/tree_collision.cpp src/tree_scatter.cpp
         src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(quadruped_ragdoll_tests PRIVATE src games/pvp/practice)
     target_link_libraries(quadruped_ragdoll_tests PRIVATE glm::glm)
@@ -225,7 +225,7 @@ if(BUILD_TESTING)
     target_include_directories(wolf_coverage PRIVATE src)
     target_link_libraries(wolf_coverage PRIVATE glm::glm)
     add_executable(player_anim_tests tests/player_anim_tests.cpp
-        src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(player_anim_tests PRIVATE src games/pvp/practice)
     target_link_libraries(player_anim_tests PRIVATE glm::glm)
     add_test(NAME player_anim COMMAND player_anim_tests)
@@ -237,7 +237,7 @@ if(BUILD_TESTING)
     target_link_libraries(pond_reflection_tests PRIVATE glm::glm)
     add_test(NAME pond_reflection COMMAND pond_reflection_tests)
     add_executable(server_fire_tests tests/server_fire_tests.cpp games/pvp/server/server_fire.cpp games/pvp/server/server_rewind.cpp
-        src/physics.cpp src/projectiles.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/physics.cpp src/projectiles.cpp src/tree_collision.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(server_fire_tests PRIVATE src games/pvp/server)
     target_link_libraries(server_fire_tests PRIVATE glm::glm)
     add_test(NAME server_fire COMMAND server_fire_tests)
@@ -249,17 +249,17 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME client_fire COMMAND client_fire_tests)
     add_executable(tree_collision_tests tests/tree_collision_tests.cpp
-        src/physics.cpp src/projectiles.cpp src/tree_collision.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/physics.cpp src/projectiles.cpp src/tree_collision.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(tree_collision_tests PRIVATE src)
     target_link_libraries(tree_collision_tests PRIVATE glm::glm)
     add_test(NAME tree_collision COMMAND tree_collision_tests)
     add_executable(paldiski_nature_tests tests/paldiski_nature_tests.cpp
-        src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(paldiski_nature_tests PRIVATE src)
     target_link_libraries(paldiski_nature_tests PRIVATE glm::glm)
     add_test(NAME paldiski_nature COMMAND paldiski_nature_tests)
     add_executable(lobby_ground_tests tests/lobby_ground_tests.cpp
-        src/physics.cpp src/tree_scatter.cpp src/forest_site.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(lobby_ground_tests PRIVATE src)
     target_link_libraries(lobby_ground_tests PRIVATE glm::glm)
     add_test(NAME lobby_ground COMMAND lobby_ground_tests)

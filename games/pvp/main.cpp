@@ -208,7 +208,7 @@ static void renderScene(Renderer& r, const Camera& cam, const GameState& gs, int
     if (!diagOnce) printf("[diag] after world\n");
     if (!diagOnce) printf("[diag] A: water\n");
     gProfiler.beginPass(PASS_WATER);
-    r.drawWater();   // translucent Baltic, after all opaque world geometry
+    r.drawWater();   // after all opaque world geometry
     gProfiler.endPass(PASS_WATER);
 
     if (!diagOnce) printf("[diag] B: lobby cross\n");
@@ -304,9 +304,8 @@ int main() {
     }
 
     // Offline you sit in the LOBBY (flat test range) until you press C and join a
-    // server. setMap must run BEFORE the renderer: the Paldiski heightfield mesh is
-    // baked at init (pads must exist), even though the lobby draws a flat quad.
-    setMap(MAP_PALDISKI);                 // generate pads for the terrain-mesh bake
+    // server. setMap must run BEFORE the renderer.
+    setMap(MAP_PALDISKI);
     MapId offlineMap = MAP_LOBBY;
 
     Renderer renderer;

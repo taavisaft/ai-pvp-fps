@@ -1,8 +1,8 @@
 #include "tree_collision.h"
 #include "prop_scatter.h"
-#include "map.h"       // gMapId, mapRand, PALDISKI_HALF, LOBBY_HALF, MAP_LOBBY
+#include "map.h"       // gMapId, mapRand, LOBBY_HALF, MAP_LOBBY
 #include "nature_preview.h"
-#include "terrain.h"   // terrainHeight, pineForestBiome
+#include "terrain.h"   // terrainHeight
 #include <cmath>
 #include <algorithm>
 
@@ -150,32 +150,7 @@ static void scatterTrees(std::vector<TreeInstance>& out) {
             }
         return;
     }
-    const float STEP = 5.0f;
-    const int n = (int)(2.0f * PALDISKI_HALF / STEP);
-    for (int iz = 0; iz < n; iz++)
-        for (int ix = 0; ix < n; ix++) {
-            float x = -PALDISKI_HALF + (ix + 0.5f) * STEP + (mapRand(ix, iz, 41) - 0.5f) * 4.2f;
-            float z = -PALDISKI_HALF + (iz + 0.5f) * STEP + (mapRand(ix, iz, 42) - 0.5f) * 4.2f;
-            if (paldiskiSpawnClearance(x, z, 2.5f)) continue;
-            float b = pineForestBiome(x, z);
-            float dens = (b * b * 2.2f + b * 0.30f) * 0.42f + 0.040f;
-            if (mapRand(ix, iz, 43) > dens) continue;
-            float h = terrainHeight(x, z);
-            if (h < 1.6f || h > 95.0f) continue;
-            float gx = (terrainHeight(x + 2.0f, z) - terrainHeight(x - 2.0f, z)) * 0.25f;
-            float gz = (terrainHeight(x, z + 2.0f) - terrainHeight(x, z - 2.0f)) * 0.25f;
-            if (gx * gx + gz * gz > 0.30f) continue;
-            TreeInstance t;
-            t.x = x; t.z = z; t.y = h - 0.15f;
-            float r     = mapRand(ix, iz, 44);
-            float young = 2.2f + r * 2.6f;               // 2.2-4.8 m sapling
-            float grown = 9.0f + r * 10.0f;
-            float pYoung = b < 0.35f ? 0.78f : 0.18f;    // meadow vs core mix
-            t.scale = mapRand(ix, iz, 47) < pYoung ? young : grown;
-            t.yaw   = mapRand(ix, iz, 45) * 6.2831853f;
-            t.tint  = 0.82f + mapRand(ix, iz, 46) * 0.36f;
-            out.push_back(t);
-        }
+    // MAP_PALDISKI: empty, no trees.
 }
 
 void buildTreeColliders() {

@@ -82,7 +82,7 @@ private:
 
 extern FrameProfiler gProfiler;
 
-// Fixed Paldiski viewpoints for visual regression (FPS_REF=<name> or FPS_REF=all).
+// Fixed viewpoints for visual regression (FPS_REF=<name> or FPS_REF=all).
 struct RefCameraPreset {
     const char* name;
     glm::vec3   feet;   // player feet position

@@ -12,9 +12,7 @@ float trainingWoodland(vec2 p) {
 }
 float woodlandCover(vec2 p) {
     if(splat==2) return smoothstep(.10,.70,trainingWoodland(p));
-    if(splat==3) return 0.0;
-    float habitat=smoothstep(1.6,2.6,worldPos.y)*(1.0-smoothstep(90.0,95.0,worldPos.y));
-    return smoothstep(.10,.70,pineBiome(p))*habitat;
+    return 0.0;
 }
 
 // Four materials share one texture binding. Insets and capped mip levels keep

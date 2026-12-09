@@ -4,7 +4,7 @@
 - Status: active
 - Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS, offline lobby, and `games/wolf` on a 6×6 km (+20 km vista) wilderness map with one walkable mountain range.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Compass E/W fixed to match the map (shared HUD; range is east of the river). All wolf-map trees drawn at any distance (impostor reach = whole map, 60 FPS held). Wolf map now uses lobby assets (imported spruces/elms, juniper/hazel/rose/flowers, granite rocks, stumps; rocks block the wolf) and lobby UI (ESC settings, minimap, M map, compass, K weather, J/I/F). Earlier same day: range on one side of river only, slopes 98% under 30°, 6 km play area, river, lake, reflective water. 23/23 tests pass. Uncommitted.
+- Done: Paldiski replaced by an empty flat 100×100 m area; old heightfield, tree scatter, forest site, shader path and ref cameras removed; world revision bumped. Compass E/W fixed to match the map (shared HUD; range is east of the river). All wolf-map trees drawn at any distance (impostor reach = whole map, 60 FPS held). Wolf map now uses lobby assets (imported spruces/elms, juniper/hazel/rose/flowers, granite rocks, stumps; rocks block the wolf) and lobby UI (ESC settings, minimap, M map, compass, K weather, J/I/F). Earlier same day: range on one side of river only, slopes 98% under 30°, 6 km play area, river, lake, reflective water. 23/23 tests pass. Uncommitted.
 - Next: Play `./build/wolf`; then snow/rock ground detail, day cycle.
 - Blockers: none
 - Needs me: Play it and say what to change.

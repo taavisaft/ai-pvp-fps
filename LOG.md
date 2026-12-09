@@ -16,14 +16,12 @@ Use dated reports for measurements and inspections; [TODO.md](TODO.md) owns curr
 
 - [2026-09-21: pond reflection continuity](docs/pond-reflection-2026-09-21.md) — cached-camera projection, invalidation and regression checks.
 
-- [2026-09-14: Paldiski grass scale test](docs/paldiski-grass-2026-09-14.md) — streaming meadow pool and main-map material comparison.
 - [2026-09-13: full lobby grass](docs/lobby-grass-coverage-2026-09-13.md) — expanded coverage and controlled Release comparison.
 - [2026-09-05: game inspection and HUD performance improvement](docs/progress-2026-09-05.md) — controlled local benchmark and connection smoke test.
 - [2026-09-05: documentation review](docs/documentation-review-2026-09-05.md) — stale claims, verified facts, and refreshed roadmap.
 - [2026-09-05: server-enforced firing rules](docs/server-firing-2026-09-05.md) — protocol v4, bounded firing requests, state epochs and headless/UDP regression coverage.
 - [2026-09-05: soldier and Uzi visual pass](docs/soldier-uzi-2026-09-05.md) — editable Blender assets, shared first-/third-person Uzi, distance meshes, visual checks and Release comparison.
 - [2026-09-05: tree cover](docs/tree-cover-2026-09-05.md) — shared tapered-trunk sweeps, regression coverage and dense-stand query cost.
-- [2026-09-05: forestry combat site, first stage](docs/forest-site-2026-09-05.md) — enterable shelter, staggered timber cover, movement checks and frame comparison.
 - [2026-09-05: lobby meadow trial](docs/lobby-meadow-2026-09-05.md) — finer terrain, layered ground materials and bounded grass, awaiting visual review.
 - [2026-09-05: dense meadow reference patch](docs/dense-meadow-2026-09-05.md) — continuous grass coverage, plant variants, cast shadows and delayed GPU measurements.
 - [2026-09-06: Retina/standard-DPI switching](docs/display-scaling-2026-09-06.md) — refresh backing dimensions after events; tests pass, but the user still reproduces the display-transition problem.

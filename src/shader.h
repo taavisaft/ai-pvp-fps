@@ -41,7 +41,7 @@ struct Shader {
     GLint  locHasNormal = -1;  // basic program; 1 = use supplied vertex normal
     // Terrain slope/height splat (basic program; terrain draw only)
     GLint  locDistantGrassMute = -1;
-    GLint  locSplat    = -1;   // 1 = blend grass/dirt/rock by slope+height
+    GLint  locSplat    = -1;   // 0 = off, 2 = lobby terrain, 3 = wolf terrain
     GLint  locRockMap  = -1;   // sampler, texture unit 2
     GLint  locDirtMap  = -1;   // sampler, texture unit 3
     GLint  locForestMap= -1;   // sampler, texture unit 4

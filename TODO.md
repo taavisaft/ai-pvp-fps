@@ -26,7 +26,6 @@ accessible is the target; the present shell does not meet that criterion yet.
 
 1. **Completed: server firing rules.** Per-mode cooldowns, bounded/expiring requests, firing-state epochs, and regression tests are implemented. See [the implementation record](docs/server-firing-2026-09-05.md).
 2. **Completed: tree cover.** Swept bullets hit the visible tapered trunk; gaps and foliage remain shootable. Shared simulation tests and a dense-stand microbenchmark pass. See [the implementation record](docs/tree-cover-2026-09-05.md).
-3. **Superseded: separate Paldiski forest combat area.** The forestry shelter and timber stacks were removed for the nature-only map. Continue world development in the offline lobby under the active direction above. The [forestry-site record](docs/forest-site-2026-09-05.md) is historical.
 
 Work on input replay and repeatable performance tests alongside these milestones before treating the slice as online-ready.
 
@@ -56,7 +55,6 @@ For payload policy, follow [RFC 8085 message-size guidance](https://www.rfc-edit
 | P2 | Shot events and selective tracers | Represent projectile birth with stable IDs/timing and velocity; reconstruct cosmetics while keeping server impact/damage authority. | At 20 Hz snapshots and under loss, bullets remain visually understandable without duplicate tracers or per-frame position bandwidth for every cosmetic projectile. Not every round needs a bright tracer. |
 | P2 | Surface-aware movement audio | Distinguish ground/wood/metal steps and landings; improve distance and obstruction cues. | Another player can locate movement without hearing through every wall at full strength; audio work stays bounded. |
 | P2 | Per-weapon recoil and motion | Separate weapon tuning, modest sway/bob and animation; preserve sticky recoil and clear aim response. | Uzi/Glock/Kar98 feel distinct without making camera movement nauseating; behavior remains consistent across frame rates. |
-| P2 | Grass scale test | Current meadow blades and matching terrain material enabled on Paldiski with a fixed streaming tile pool; no grass cast shadows. See [scale test](docs/paldiski-grass-2026-09-14.md). | Test traversal, teleport recovery and multiple viewpoints; measure streaming hitches and GPU cost before claiming large-scale readiness. |
 | P2 | Training landscape follow-up | Meadow/pond/woodland reference area built; see [record](docs/training-landscape-2026-09-17.md). | Walk it: LOD pops, shimmer without AA, streaming hitches, K preset cycle, wading. Same on Paldiski after the port (forest sightlines, tree collision feel at new sizes). Fix underwater `shore`/`forest` ref cameras; evaluate post-process AA. |
 
 ## Usability and portability
@@ -80,7 +78,7 @@ For payload policy, follow [RFC 8085 message-size guidance](https://www.rfc-edit
 
 Dedicated server; 16-player FFA; three-second respawn; Paldiski plus offline lobby; sprint/jump/crouch/lean/ADS; Uzi, Glock and 8× scoped Kar98 with per-weapon ammunition/reload; sticky recoil; projectile travel/gravity/drag/falloff; swept box/terrain/posed-body hits; target rewind; snapshot interpolation; basic prediction/error smoothing; host-entry/server discovery; minimap/scoreboard/kill feed; decals; audio; character posing/ragdolls; terrain chunks; instanced trees/bushes and impostors; shadow map/clouds/fog/atmosphere; quality presets; reference captures and corrected frame benchmarks.
 
-These are implemented features, not claims of production readiness. Trees stop movement and bullets at the trunk; grass is being tested in the lobby and on Paldiski; Paldiski is nature-only; no four-hit universal damage rule, fixed ammo-per-life total, or round end exists.
+These are implemented features, not claims of production readiness. Trees stop movement and bullets at the trunk; grass is being tested in the lobby; Paldiski is an empty flat 100×100 m area; no four-hit universal damage rule, fixed ammo-per-life total, or round end exists.
 
 ## How to finish each task
 

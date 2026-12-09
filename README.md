@@ -6,7 +6,7 @@
 
 An online first-person shooter built from scratch in **C++17**, using SDL2, OpenGL and raw UDP. No game engine.
 
-**16-player free-for-all** across Paldiski, a 2×2 km Baltic landscape. Fight with the Uzi, Glock 19, and scoped Kar98k, projectile ballistics, and an authoritative dedicated server. Players have **100 HP** and respawn after **3 seconds**. Practice offline or join an online match.
+**16-player free-for-all** on Paldiski, an empty flat 100×100 m area. Fight with the Uzi, Glock 19, and scoped Kar98k, projectile ballistics, and an authoritative dedicated server. Players have **100 HP** and respawn after **3 seconds**. Practice offline or join an online match.
 
 ![Golden hour in the training landscape](screenshot.jpg)
 
@@ -186,23 +186,17 @@ sources, rebuilding and current limits: [sounds/footsteps/README.md](sounds/foot
 The top-left stats show game CPU usage (100% = one CPU core) and resident RAM
 in MiB, refreshed once per second, alongside FPS and frame/render timings.
 
-### Paldiski wilderness
+### Paldiski
 
-The online map is a nature-only 2×2 km coastal landscape: no shelter, timber
-cover or building pads. It uses the lobby's seven tree meshes, stable leafy
-canopies, moss/litter/soil forest floor, and streamed meadow. Forest edges mix
-birch, ash and oak into the spruce stands. Juniper, hazel, wild rose, daisies,
-buttercups and fireweed grow among the existing bushes; foliage is pass-through,
-while tree trunks keep shared movement and projectile collision. Spawn pockets
-stay clear of trunks. Online grass retains its 50 m range; detailed shrubs fade
-at 45–60 m and flowers at 18–28 m. Preview with `FPS_REF=forest ./build/game`.
+The online map is an empty flat 100×100 m area: no terrain, trees, water or
+structures. Preview with `FPS_REF=paldiski ./build/game`.
 
 The minimap and M-key map share a cached satellite-style image baked from the
 active heightfield and actual tree scatter. Coastlines, rivers, the lobby pond,
 meadow, woodland floor, exposed slopes, shaded relief and individual tree crowns
 follow the playable landscape. The 1024×1024 image covers the full map at 2 m per
 pixel and is generated once per map; it adds no recurring scene pass. Use
-`FPS_REF=forest FPS_FULLMAP=1 ./build/game` to preview the full Paldiski map.
+`FPS_REF=meadow FPS_FULLMAP=1 ./build/game` to preview the full lobby map.
 
 ### Nature preview
 

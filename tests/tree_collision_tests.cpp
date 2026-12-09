@@ -155,7 +155,7 @@ static void naturePreview() {
 }
 
 static void benchmark() {
-    setMap(MAP_PALDISKI);
+    setMap(MAP_LOBBY);
     // Use the densest occupied spatial bucket in the actual deterministic map.
     const std::vector<int>* dense = nullptr;
     for (const auto& bucket : gTreeColGrid.buckets)

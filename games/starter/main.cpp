@@ -20,7 +20,7 @@ int main() {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
-    setMap(MAP_PALDISKI);   // terrain mesh bake needs the pads before renderer init
+    setMap(MAP_PALDISKI);   // a map must be set before renderer init
     Renderer renderer;
     if (!renderer.init("starter", 1280, 720)) { SDL_Quit(); return 1; }
     applyQuality(renderer, qualityFromEnv());

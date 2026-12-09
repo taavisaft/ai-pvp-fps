@@ -97,7 +97,7 @@ int main() {
     CHECK(fabsf(stepSupport({6,1.6f,8},solid)-1.6f) < .001f);
     CHECK(solid);
     setMap(MAP_PALDISKI);
-    CHECK(stepSurface(FOREST_SITE_X,FOREST_SITE_Z) == StepSurface::Grass);
+    CHECK(stepSurface(0,0) == StepSurface::Grass);
 
     CHECK(stepGrounded(.08f,-.5f)); // downhill gravity gaps
     CHECK(!stepGrounded(.08f,2.0f)); // jump takeoff

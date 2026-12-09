@@ -4,11 +4,10 @@
 #include <cstdint>
 #include "terrain.h"
 #include "stand_col.h"
-#include "forest_site.h"
 #include "khrushchevka.h"
 #include "nature_fence.h"
 
-// Shared static geometry for Paldiski (2 x 2 km) and the offline training lobby.
+// Shared static geometry for the maps: flat Paldiski, training lobby, wolf world.
 // Deterministic generation keeps rendering and authoritative collision aligned.
 
 // Defined in tree_scatter.cpp (shared): rebuild the deterministic tree scatter +
@@ -27,7 +26,7 @@ struct Box {
 enum MapId { MAP_PALDISKI = 0, MAP_LOBBY, MAP_WOLF, MAP_COUNT_ };
 constexpr int MAP_COUNT = MAP_COUNT_;   // sizes client arrays (incl. the lobby)
 
-inline constexpr float PALDISKI_HALF = 1024.0f;  // 2x2 km play area, clamp at +/-1024
+inline constexpr float PALDISKI_HALF = 50.0f;    // 100x100 m flat area, clamp at +/-50
 inline constexpr float SEA_LEVEL     = 0.0f;     // water plane height
 inline constexpr int   MAX_MAP_BOXES = 4096;
 
@@ -56,35 +55,14 @@ inline void townPush(const Box& b, uint8_t surf) {
     gTownBoxCount++;
 }
 
-// Nature-only Paldiski: retain the full coastal heightfield without structures.
+// Paldiski: empty flat 100 x 100 m area at y=0. No terrain, trees or structures.
 inline void generatePaldiski() {
     gNatureFenceFirst=gNatureFenceCount=gNatureLogCount=0;
     gKhrushBoxFirst = gKhrushBoxCount = 0;
     gTownBoxCount    = 0;
     gMapSpawnCount   = 0;
-    gTerrainPadCount = 0;
-
-    // Start inland; wider map spawns remain available.
-    gMapSpawns[gMapSpawnCount++] = {FOREST_SITE_X - 20, 0.0f, FOREST_SITE_Z + 18};
-
-    for (int i = 0; i < 24 && gMapSpawnCount < 64; i++) {
-        // Scatter across the taiga between shore and foothills; skip water/rivers.
-        float sz = -850.0f + (i % 12) * 150.0f + (mapRand(i, 4, 27) - 0.5f) * 90.0f;
-        float sx = -450.0f + mapRand(i, 9, 26) * 1050.0f;
-        for (int tries = 0; tries < 4 && paldiskiElevation(sx, sz) < 1.0f; tries++)
-            sx += 90.0f;   // walk east until on dry land
-        if (paldiskiElevation(sx, sz) < 1.0f) continue;
-        gMapSpawns[gMapSpawnCount++] = {sx, 0.0f, sz};
-    }
-}
-
-// Reserve a small walkable pocket at every online spawn before scattering trunks.
-inline bool paldiskiSpawnClearance(float x, float z, float radius) {
-    for (int i = 0; i < gMapSpawnCount; ++i) {
-        float dx = x-gMapSpawns[i].x, dz = z-gMapSpawns[i].z;
-        if (dx*dx+dz*dz < radius*radius) return true;
-    }
-    return false;
+    for (int i = 0; i < 16; i++)   // 4 x 4 grid, 25 m apart
+        gMapSpawns[gMapSpawnCount++] = {-37.5f + (i % 4) * 25.0f, 0.0f, -37.5f + (i / 4) * 25.0f};
 }
 
 // Build the offline lobby: a flat 120x120 m pad with a shooting-range target wall
@@ -103,7 +81,6 @@ inline int gStandBoxCount = 0;
 inline void generateLobby() {
     gTownBoxCount      = 0;
     gMapSpawnCount     = 0;
-    gTerrainPadCount   = 0;
     // target wall
     townPush({{26.0f, 4.0f,  0.0f}, {0.6f, 4.0f, 13.0f}}, SURF_CONCRETE);
     // test cover: pillar, low crates (shoot over), a metal container to lean around
@@ -139,7 +116,6 @@ inline void generateWolf() {
     gStandBoxFirst = gStandBoxCount = 0;
     gTownBoxCount    = 0;
     gMapSpawnCount   = 0;
-    gTerrainPadCount = 0;
     // Flats west of the river, across from the range.
     gMapSpawns[gMapSpawnCount++] = {150.0f, 0.0f, 1350.0f};
 }
@@ -168,7 +144,7 @@ inline void setMap(MapId id) {
         gArenaHalf   = WOLF_HALF;
         generateWolf();
     } else {
-        gTerrainMode = TERRAIN_PALDISKI;
+        gTerrainMode = TERRAIN_OFF;
         gArenaHalf   = PALDISKI_HALF;
         generatePaldiski();
     }

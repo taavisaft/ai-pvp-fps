@@ -18,7 +18,7 @@ void Renderer::invalidateWorldOnMapChange() {
 }
 
 void Renderer::drawVegetation(const Frustum& fr, const glm::vec3& eye) {
-    if (gTerrainMode == TERRAIN_OFF) return;   // lobby gets its miniature ring too
+    if (gTerrainMode == TERRAIN_OFF) return;   // flat Paldiski: nothing to draw
     static bool noVeg = getenv("FPS_NOVEG") != nullptr;   // perf-isolation debug
     if (noVeg) return;
     if (active == &depthShader) {
@@ -34,9 +34,9 @@ void Renderer::drawVegetation(const Frustum& fr, const glm::vec3& eye) {
 }
 
 void Renderer::drawGround() {
-    // Flat lobby pad: the 100 m base quad scaled to the arena clamp.
+    // Flat map: the 100 m base quad scaled to the arena clamp.
     bindMaterial(*active, materials, MAT_GROUND);
-    float s = (gArenaHalf + 5.0f) / 50.0f;
+    float s = gArenaHalf / 50.0f;
     glm::mat4 model = glm::scale(glm::mat4(1.0f), glm::vec3(s, 1.0f, s));
     active->setMat4(active->locModel, model);
     active->setVec3(active->locColor, glm::vec3(1.0f));
@@ -48,31 +48,11 @@ void Renderer::drawGround() {
 void Renderer::drawWater() {
     if (gMapId == MAP_LOBBY) { drawPond(); return; }
     if (gMapId == MAP_WOLF) { drawLake(); return; }
-    // Translucent Baltic at SEA_LEVEL: the 100 m ground quad scaled well past the map
-    // edge so the sea runs into the fog on the west horizon. Depth-tested against the
-    // terrain (so the shore contact line is exact) but not depth-written, and drawn
-    // after all opaque world geometry. Slight specular gives a view-aligned glint.
-    const float span = (PALDISKI_HALF * 4.0f) / 50.0f;   // quad half-extent is 50
-    glm::mat4 model = glm::scale(
-        glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, SEA_LEVEL, 0.0f)),
-        glm::vec3(span, 1.0f, span));
-    shader.use();
-    bindFlatColor(shader);
-    shader.setMat4(shader.locModel, model);
-    shader.setVec3(shader.locColor, glm::vec3(0.13f, 0.22f, 0.28f));
-    shader.setFloat(shader.locAlpha, 0.82f);
-    shader.setFloat(shader.locSpec, 0.5f);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_FALSE);
-    ground.draw();
-    glDepthMask(GL_TRUE);
-    glDisable(GL_BLEND);
-    shader.setFloat(shader.locAlpha, 1.0f);
-    shader.setFloat(shader.locSpec, 0.0f);
+    // MAP_PALDISKI: no water.
 }
 
 void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
+    if (gTerrainMode == TERRAIN_OFF) { drawGround(); return; }   // flat Paldiski
     bindMaterial(*active, materials, MAT_GROUND);   // grass layer on unit 0
     glActiveTexture(GL_TEXTURE10);
     glBindTexture(GL_TEXTURE_2D,roadSurfaceTex);
@@ -98,7 +78,7 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     active->setFloat(active->locRockTile, materials.mats[MAT_ROCK].tile);
     active->setFloat(active->locDirtTile, materials.mats[MAT_DIRT].tile);
     active->setFloat(active->locForestTile, 3.2f);
-    active->setInt(active->locSplat, gMapId == MAP_LOBBY ? 2 : (gMapId == MAP_WOLF ? 3 : 1));
+    active->setInt(active->locSplat, gMapId == MAP_LOBBY ? 2 : 3);
     active->setMat4(active->locModel, glm::mat4(1.0f));
     active->setVec3(active->locColor, glm::vec3(1.0f));
     // Use textures/ground.* when present (triplanar splat base layer). Procedural
@@ -106,14 +86,10 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
     bool procGrass = !materials.groundHasImage;
     active->setInt(active->locGrass, procGrass ? 1 : 0);
     active->setInt(active->locHasNormal, 1);   // smooth analytic heightfield normals
-    if (gTerrainMode != TERRAIN_OFF) {
-        // Chunked LOD ground + the mountain vista ring (vista only in the lit pass:
-        // the sun frustum never reaches it, and its shadows would be wrong anyway).
-        taigaTerrain.draw(fr, eye, /*withVista=*/active == &shader && (gMapId==MAP_PALDISKI || gMapId==MAP_WOLF),
-                          reflectionPass ? 1 : 0);
-    } else {
-        terrain.draw();   // lobby: one small static mesh
-    }
+    // Chunked LOD ground + the mountain vista ring (vista only in the lit pass:
+    // the sun frustum never reaches it, and its shadows would be wrong anyway).
+    taigaTerrain.draw(fr, eye, /*withVista=*/active == &shader && gMapId==MAP_WOLF,
+                      reflectionPass ? 1 : 0);
     active->setInt(active->locHasNormal, 0);
     active->setInt(active->locGrass, 0);
     active->setInt(active->locSplat, 0);

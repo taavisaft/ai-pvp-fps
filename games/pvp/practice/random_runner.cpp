@@ -5,9 +5,8 @@
 
 static bool dryGround(float x,float z) {
     if(fabsf(x)>=gArenaHalf-2 || fabsf(z)>=gArenaHalf-2) return false;
-    if(gMapId==MAP_LOBBY && trainingPondRadius(x,z)>1.8f) return true;
-    float water=gMapId==MAP_LOBBY ? TRAINING_POND_Y : SEA_LEVEL;
-    return terrainHeight(x,z)>=water+.15f;
+    if(gMapId!=MAP_LOBBY || trainingPondRadius(x,z)>1.8f) return true;
+    return terrainHeight(x,z)>=TRAINING_POND_Y+.15f;
 }
 
 static bool clearGround(glm::vec3& point) {

@@ -34,7 +34,7 @@ int main() {
             CHECK(p.pos.y==terrainHeight(p.pos.x,p.pos.z));
             if(map==MAP_LOBBY)
                 CHECK(trainingPondRadius(p.pos.x,p.pos.z)>=1.8f || p.pos.y>=TRAINING_POND_Y+.15f);
-            else CHECK(p.pos.y>=SEA_LEVEL+.15f);
+            else CHECK(p.pos.y==0);
         }
         for(int count:quadrants) CHECK(count>0);
         CHECK(maxX-minX>gArenaHalf && maxZ-minZ>gArenaHalf);

@@ -63,7 +63,7 @@ inline float trainingRangeHeight(float x, float z) {
         float detail = (terrValueNoise(x * 0.11f, z * 0.11f) - 0.5f) * 0.7f;
         float h = fmaxf(0.0f, (broad + detail) * fmaxf(lane, edge));
         // Ballistics hill (west, behind the firing line): ~16 m terraced rise —
-        // Paldiski's terraced swells in miniature. The flat ledges are known
+        // Terraced swells in miniature. The flat ledges are known
         // shooter heights for comparing per-weapon drop/holdover on downhill
         // shots at the target wall (~60-90 m).
         float dw = sqrtf((x + 40.0f) * (x + 40.0f) + z * z);

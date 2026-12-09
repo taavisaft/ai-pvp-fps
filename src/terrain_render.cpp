@@ -1,6 +1,6 @@
 #include "terrain_render.h"
 #include "perf.h"
-#include "map.h"   // PALDISKI_HALF + terrainHeight
+#include "map.h"   // gArenaHalf + terrainHeight
 #include <new>
 
 constexpr float TerrainChunks::LOD_STEP[];

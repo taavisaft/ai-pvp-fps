@@ -42,7 +42,7 @@ uniform sampler2D shadowMap;  // sun depth, texture unit 1
 uniform int useShadow;        // 1 = sample shadow map, 0 = fully lit
 
 // Terrain slope/height splat (terrain draw only).
-uniform int       splat;      // 1 = blend grass/dirt/rock by slope+height
+uniform int       splat;      // 0 = off, 2 = lobby terrain, 3 = wolf terrain
 uniform sampler2D rockMap;    // texture unit 2
 uniform sampler2D dirtMap;    // texture unit 3
 uniform sampler2D forestMap;  // texture unit 4: needles, moss and very low growth
@@ -235,8 +235,7 @@ vec3 triplanar(vec3 p, float tile) {
     return antiTile(diffuseMap, p, tile, axisBlend(p));
 }
 
-// Exact GLSL port of pineForestBiome() in terrain.h (same integer hash), so the
-// textured forest floor sits precisely under the scattered spruce stands.
+// GLSL port of terrHash()/terrValueNoise() in terrain.h (same integer hash).
 float terrHash(int x, int z) {
     uint n = uint(x * 374761393 + z * 668265263);
     n = (n ^ (n >> 13)) * 1274126177u;
@@ -252,18 +251,6 @@ float terrVNoise(vec2 p) {
     float c = terrHash(xi, zi + 1), d = terrHash(xi + 1, zi + 1);
     return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
 }
-float pineBiome(vec2 p) {
-    float f = terrVNoise(p * 0.0016 + vec2(91.0, 47.0)) * 0.7
-            + terrVNoise(p * 0.006) * 0.3;
-    float t = clamp((f - 0.40) / 0.13, 0.0, 1.0);
-    float base = t * t * (3.0 - 2.0 * t);
-    // Keep in sync with pineForestBiome() in terrain.h (medium clump layer).
-    float c = terrVNoise(p * 0.008 + vec2(13.0, 77.0));
-    float u = clamp((c - 0.58) / 0.09, 0.0, 1.0);
-    float clump = u * u * (3.0 - 2.0 * u);
-    return max(base, clump * 0.85);
-}
-
 uniform float distantGrassMute;
 #include "forest_floor.glsl"
 uniform sampler2D meadowMap;
@@ -310,53 +297,6 @@ vec3 meadowLayer(vec3 p) {
         result=mix(result,olive,mute);
     }
     return mix(result,farSurface,smoothstep(120.0,240.0,distance));
-}
-// Blend grass/dirt/rock across the heightfield by surface slope (steep -> rock),
-// with a height bias (peaks rockier) and fbm-jittered band edges so the material
-// transitions look organic instead of contour-line clean. Erangel/Miramar look.
-vec3 splatTerrain(vec3 p, vec3 an, vec4 cover) {
-    // Slope: steep faces -> rock. The heightfield is gentle (~few deg), so amplify
-    // the slope before thresholding, plus a height term for whatever peaks exist.
-    float slope  = 1.0 - clamp(normalize(vNormal).y, 0.0, 1.0);  // 0 flat .. 1 vertical
-    float jitter = (fbm(p.xz * 0.06) - 0.5) * 0.10;
-    float s  = clamp(slope * 6.0 + jitter, 0.0, 1.0);
-    float rw = smoothstep(0.30, 0.55, s);
-    rw = max(rw, smoothstep(115.0, 175.0, p.y));  // bare rock on the mountain slopes
-    // (band sits above the ~85 m playable ridge tops so they stay grassy)
-
-    float treeLitter = smoothstep(0.08, 0.62, cover.r + (vnoise(p.xz * 0.35) - 0.5) * 0.25);
-    float woodland = max(woodlandCover(p.xz), treeLitter * 0.92) * (1.0 - rw);
-    // Full woodland hides the other layers; avoid sampling meadow/dirt/rock.
-    if (woodland > .999)
-        return woodlandFloor(p, cover.b, cover.a) * (.90 + .20 * fbm(p.xz * .03));
-    vec3 grassC = meadowLayer(p);
-    vec3 dirtC  = antiTile(dirtMap, p, dirtTile, an);
-    vec3 rockC  = antiTile(rockMap, p, rockTile, an);
-
-    // Large-scale "biome" mask (~250 m features): bare dirt fields vs lush grass.
-    float region    = fbm(p.xz * 0.004);
-    float dirtField = smoothstep(0.52, 0.70, region) * 0.35;
-
-    vec3 dirtCol = dirtC * vec3(0.86, 0.90, 0.66);
-    vec3 ground  = heightBlend(grassC, dirtCol, dirtField);
-    vec3 col     = heightBlend(ground, rockC, rw);
-    if (woodland > 0.001) col = heightBlend(col, woodlandFloor(p, cover.b, cover.a), woodland);
-
-    // Beach: below ~1.2 m the ground fades to wet sand (tinted dirt).
-    float sand = 1.0 - smoothstep(0.25, 0.95, p.y);
-    sand *= 1.0 - smoothstep(-600.0, -350.0, p.x);
-    float wetSand = sand * (1.0 - smoothstep(0.0, 0.55, p.y));
-    terrainWet = max(terrainWet, wetSand * 0.65);
-    col = mix(col, dirtC * mix(vec3(0.98, 0.96, 0.72), vec3(0.62, 0.60, 0.46), wetSand), sand);
-
-    col *= 0.90 + 0.20 * fbm(p.xz * 0.03);
-
-    // Snowcaps on the vista mountains.
-    float snowLine = 210.0 + (fbm(p.xz * 0.01) - 0.5) * 70.0;
-    float snow = smoothstep(snowLine, snowLine + 60.0, p.y);
-    snow *= 0.35 + 0.65 * smoothstep(0.35, 0.75, normalize(vNormal).y);
-    col = mix(col, vec3(0.93, 0.95, 0.99), snow);
-    return col;
 }
 
 #include "wolf_terrain.glsl"
@@ -465,12 +405,6 @@ void main() {
         canopy = cover.r * (1.0 - smoothstep(90.0, 260.0, camDist));
         // Far forest shows sunlit crowns, not the shaded floor.
         farSun = 1.0 - mix(.85, .30, smoothstep(90.0, 260.0, camDist)) * cover.g;
-    } else if (lit == 1 && splat == 1) {
-        vec4 cover = landscapeCover(worldPos.xz);
-        c = splatTerrain(worldPos, axisBlend(worldPos), cover);
-        c *= mix(vec3(1.0), vec3(.86,.88,.82), cover.r);
-        canopy = cover.r;
-        farSun = 1.0 - .85 * cover.g;
     } else if (lit == 1 && grass == 1) {
         c = grassColor(worldPos.xz, time);
     } else if (lit == 1 && useTexture != 0) {

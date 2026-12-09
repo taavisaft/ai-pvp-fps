@@ -4,7 +4,7 @@
 #include "mesh.h"
 #include "frustum.h"
 
-// Chunked LOD terrain renderer for the lobby and Paldiski's mountain vista.
+// Chunked LOD terrain renderer for the lobby and wolf maps.
 //
 // The play area is split into CHUNKS x CHUNKS square chunks; each lazily builds up
 // to three meshes of the same ground at different grid steps and draws the tier for

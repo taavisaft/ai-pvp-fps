@@ -28,7 +28,7 @@ struct QualitySettings;
 // tile boundaries; by the time a tile enters the visible range its blades are
 // still at zero height, so rebuilds never pop.
 //
-// Trees: one deterministic scatter (pineForestBiome patches + lone stragglers),
+// Trees: one deterministic scatter (forest-mask patches + lone stragglers),
 // culled per frame through a SpatialGrid, then bucketed by camera distance:
 //   LOD0 detailed mesh (0..72 m) -> LOD1 low mesh (58..320 m) -> impostor quad
 //   (280 m..map edge; the spruce baked to a texture once at startup).
