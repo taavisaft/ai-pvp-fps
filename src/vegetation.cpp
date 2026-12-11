@@ -204,35 +204,56 @@ void Vegetation::buildBushes() {
     }
     if (gMapId != MAP_WOLF) return;   // Paldiski is empty
     const float half = gArenaHalf;
-    const float STEP = 11.0f;
+    const float STEP = 7.5f;
     const float maxH = 420.0f;
     const int n = (int)(2.0f * half / STEP);
     for (int iz = 0; iz < n; iz++)
         for (int ix = 0; ix < n; ix++) {
             float x = -half + (ix + 0.5f) * STEP + (mapRand(ix, iz, 51) - 0.5f) * (STEP * 0.85f);
             float z = -half + (iz + 0.5f) * STEP + (mapRand(ix, iz, 52) - 0.5f) * (STEP * 0.85f);
+            WolfSite s = wolfSite(x, z);
+            if (s.h < 1.9f || s.h > maxH) continue;
             float b = wolfForest(x, z);
-            float dens = b * (1.0f - b) * 2.4f + 0.028f;
+            bool riparian = s.river < 125.0f || s.lake < 48.0f;
+            bool alpine = s.h > WOLF_TREELINE - 45.0f;
+            float clump = terrValueNoise(x * 0.025f + 13.0f, z * 0.025f - 29.0f);
+            // Rich undergrowth: forest floor + edges + thick riparian strips + steppe wildflower clumps + alpine shrubs.
+            float edge = b * (1.0f - b) * 1.8f;
+            float under = b * 0.24f;
+            float openPatch = (1.0f - b) * wolfSmooth(0.42f, 0.72f, clump) * 0.28f;
+            float ripBoost = riparian ? 0.34f : 0.0f;
+            float alpBoost = alpine ? 0.14f : 0.0f;
+            float dens = fminf(0.68f, edge + under + openPatch + ripBoost + alpBoost + 0.035f);
             if (mapRand(ix, iz, 53) > dens) continue;
-            float h = terrainHeight(x, z);
-            if (h < 1.9f || h > maxH) continue;
             float gx = (terrainHeight(x + 2.0f, z) - terrainHeight(x - 2.0f, z)) * 0.25f;
             float gz = (terrainHeight(x, z + 2.0f) - terrainHeight(x, z - 2.0f)) * 0.25f;
-            if (gx * gx + gz * gz > 0.30f) continue;
+            if (gx * gx + gz * gz > 0.34f) continue;
             Tree t;
-            t.pos   = {x, h - 0.04f, z};
-            t.scale = 0.5f + mapRand(ix, iz, 54) * 0.7f;   // 0.5-1.2 m tall
+            t.pos   = {x, s.h - 0.04f, z};
             t.yaw   = mapRand(ix, iz, 55) * 6.2831853f;
-            t.tint  = 0.85f + mapRand(ix, iz, 56) * 0.35f;
-            // Reuse the lobby's authored shrubs and flowers in their habitats.
-            // Detailed plants stay sparse and keep their shorter draw distances.
+            t.tint  = 0.80f + mapRand(ix, iz, 56) * 0.38f;
             float pick = mapRand(ix, iz, 57);
-            if (b < .35f && pick < .55f) {
-                t.type = uint8_t(4 + int(mapRand(ix, iz, 58) * 2.99f));
-                t.scale = .80f + mapRand(ix, iz, 54) * .35f;
-            } else if (pick < .22f || gMapId == MAP_WOLF) {
-                t.type = uint8_t(1 + int(mapRand(ix, iz, 58) * 2.99f));
-                t.scale = .70f + mapRand(ix, iz, 54) * .40f;
+            float var  = mapRand(ix, iz, 58);
+            if (alpine) {
+                // Wind-sculpted low juniper (1) & dwarf tundra shrub (0).
+                t.type  = pick < 0.65f ? 1 : 0;
+                t.scale = 0.45f + mapRand(ix, iz, 54) * 0.45f;
+            } else if (riparian && pick < 0.72f) {
+                // Riparian thickets: hazel (2), wild rose (3), fireweed (6), dense shrub (0).
+                t.type  = pick < 0.26f ? 2 : pick < 0.48f ? 3 : pick < 0.60f ? 6 : 0;
+                t.scale = 0.78f + mapRand(ix, iz, 54) * 0.58f;
+            } else if (b < 0.32f && pick < 0.68f) {
+                // Open meadow & steppe: oxeye daisy (4), buttercup (5), fireweed (6).
+                t.type  = uint8_t(4 + int(var * 2.99f));
+                t.scale = 0.75f + mapRand(ix, iz, 54) * 0.45f;
+            } else if (pick < 0.22f) {
+                // Dense leafy procedural shrub (0) for silhouette variety.
+                t.type  = 0;
+                t.scale = 0.55f + mapRand(ix, iz, 54) * 0.75f;
+            } else {
+                // Forest floor & edges: juniper (1), hazel (2), wild rose (3).
+                t.type  = uint8_t(1 + int(var * 2.99f));
+                t.scale = 0.68f + mapRand(ix, iz, 54) * 0.50f;
             }
             bushes.push_back(t);
         }

@@ -32,6 +32,8 @@ private:
 
     Mesh mesh;
     GLuint texture = 0;
+    GLuint normalTex = 0;
+    GLuint ormTex = 0;
     int bones = 0;
     std::array<Span, MaxBones> bind{}, lastPose{};
     std::array<glm::vec3, MaxBones> lastSide{};

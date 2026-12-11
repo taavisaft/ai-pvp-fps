@@ -50,6 +50,14 @@ uniform float     rockTile;   // world meters per rock repeat
 uniform float     dirtTile;   // world meters per dirt repeat
 uniform float     forestTile; // world meters per forest-floor repeat
 
+// PBR material maps (unit 5 = normalMap, unit 6 = ormMap) and MAP_WOLF 2K arrays (units 12, 13).
+uniform int            usePBR;
+uniform sampler2D      normalMap;
+uniform sampler2D      ormMap;
+uniform sampler2DArray wolfAlbedoArray;
+uniform sampler2DArray wolfNrmArray;
+uniform int            hasWolfPBR;
+
 out vec4 fragColor;
 
 // Fraction of the sun reaching this fragment (0 = full shadow, 1 = lit). 3x3 PCF
@@ -64,6 +72,38 @@ vec4 landscapeCover(vec2 xz) {
 float farSun = 1.0;
 float canopy = 0.0;
 float terrainWet = 0.0;
+float gPbrRough = 0.85;
+float gPbrAO    = 1.0;
+float gPbrSnow  = 0.0;
+
+// Screen-space cotangent frame for tangent-space normal mapping without vertex tangents.
+vec3 applyNormalMap(vec3 N, vec3 p, vec2 uv, vec3 mapN) {
+    vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+    vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
+    vec3 dp2perp = cross(dp2, N), dp1perp = cross(N, dp1);
+    vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+    vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+    float invmax = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
+    mat3 TBN = mat3(T * invmax, B * invmax, N);
+    return normalize(TBN * mapN);
+}
+
+// Physically-based GGX microfacet specular + Schlick Fresnel (dielectric F0 = 0.04).
+float ggxSpec(vec3 N, vec3 V, vec3 L, float rough, float f0) {
+    vec3 H = normalize(L + V);
+    float ndl = max(dot(N, L), 0.0);
+    float ndv = max(dot(N, V), 0.001);
+    float ndh = max(dot(N, H), 0.0);
+    float vdh = max(dot(V, H), 0.0);
+    float a = max(rough * rough, 0.04);
+    float a2 = a * a;
+    float d = ndh * ndh * (a2 - 1.0) + 1.0;
+    float D = a2 / (3.14159265 * d * d + 1e-5);
+    float k = (rough + 1.0); k = (k * k) * 0.125;
+    float G = (ndl / (ndl * (1.0 - k) + k)) * (ndv / (ndv * (1.0 - k) + k));
+    float F = f0 + (1.0 - f0) * pow(1.0 - vdh, 5.0);
+    return (D * G * F) / (4.0 * ndl * ndv + 0.001) * ndl;
+}
 
 #include "shadow_bias.glsl"
 float sunVisibility(vec3 n, vec3 L) {
@@ -425,7 +465,15 @@ void main() {
         vec3 n = (hasNormal == 1) ? normalize(vNormal)
                                   : normalize(cross(dFdx(worldPos), dFdy(worldPos)));
         if (splat == 3) n = gWolfN;
-        if (splat >= 1) {
+        bool pbrActive = (splat == 3 && hasWolfPBR == 1) || (usePBR == 1);
+        if (usePBR == 1) {
+            vec3 mapN = texture(normalMap, vUV).rgb * 2.0 - 1.0;
+            n = applyNormalMap(n, worldPos, vUV, mapN);
+            vec3 orm = texture(ormMap, vUV).rgb;
+            gPbrAO = orm.r;
+            gPbrRough = clamp(orm.g, 0.12, 0.98);
+        }
+        if (splat >= 1 && !(splat == 3 && hasWolfPBR == 1)) {
             // Two-scale micro-relief normal (clods/roots + fine grit/needles), faded
             // cleanly with distance so terrain catches low sunlight without shimmer.
             float nearMask = 1.0 - smoothstep(8.0, 38.0, camDist);
@@ -446,20 +494,39 @@ void main() {
 
         // 3-term outdoor light: direct sun (shadowed + cloud-dimmed) + hemispheric
         // sky + bounce. Sun tint comes from the atmosphere preset.
-        vec3 sun     = sunColor * max(dot(n, L), 0.0)
-                     * sunVisibility(n, L) * cloudShadow(worldPos.xz, time);
+        float sunVis = sunVisibility(n, L);
+        float cShad  = cloudShadow(worldPos.xz, time);
+        vec3 sun     = sunColor * max(dot(n, L), 0.0) * sunVis * cShad;
         vec3 ambient = mix(groundAmbient, skyZenith, n.y * 0.5 + 0.5);
         ambient     += groundAmbient * 0.25 * max(-n.y, 0.0);   // upward bounce
-        ambient     *= 1.0 - .25 * canopy;
+        ambient     *= (1.0 - .25 * canopy) * (pbrActive ? gPbrAO : 1.0);
         vec3 lit3    = c * (sun + ambient);
 
-        float surfaceSpec = authoredMaterial == 1 ? (vMaterial.a>=2.0 ? .015 : abs(vMaterial.a)) : specular;
-        if (terrainWet > 0.01) surfaceSpec = max(surfaceSpec, terrainWet * 0.28);
-        if (surfaceSpec > 0.0) {
+        if (pbrActive) {
             vec3 V = normalize(eyePos - worldPos);
-            vec3 H = normalize(L + V);
-            float spec = pow(max(dot(n, H), 0.0), 48.0) * surfaceSpec * sunVisibility(n, L);
-            lit3 += vec3(spec);
+            float f0 = mix(0.04, 0.06, terrainWet);
+            float spec = ggxSpec(n, V, L, gPbrRough, f0) * sunVis * cShad;
+            lit3 += sunColor * spec * (usePBR == 1 ? 0.65 : 0.85);
+            // Subtle grazing sky-bounce / fur sheen on wolf coat.
+            if (usePBR == 1) {
+                float rim = pow(1.0 - max(dot(n, V), 0.0), 3.2) * (0.35 + 0.65 * max(n.y, 0.0));
+                lit3 += mix(skyHorizon, sunColor, 0.35) * c * rim * 0.32 * gPbrAO;
+            }
+            // Alpine snow: cool sky subsurface + subtle sun-facing crystal glint up close.
+            if (gPbrSnow > 0.05) {
+                float glint = smoothstep(0.92, 0.995, vnoise(worldPos.xz * 26.0 + V.xz * 4.0))
+                            * (1.0 - smoothstep(10.0, 45.0, camDist)) * sunVis * max(dot(n, L), 0.0);
+                lit3 += sunColor * (glint * 0.45 * gPbrSnow) + skyZenith * (0.04 * gPbrSnow);
+            }
+        } else {
+            float surfaceSpec = authoredMaterial == 1 ? (vMaterial.a>=2.0 ? .015 : abs(vMaterial.a)) : specular;
+            if (terrainWet > 0.01) surfaceSpec = max(surfaceSpec, terrainWet * 0.28);
+            if (surfaceSpec > 0.0) {
+                vec3 V = normalize(eyePos - worldPos);
+                vec3 H = normalize(L + V);
+                float spec = pow(max(dot(n, H), 0.0), 48.0) * surfaceSpec * sunVis;
+                lit3 += vec3(spec);
+            }
         }
 
         // Distance fog, denser at low altitude so valleys fill with haze while

@@ -2,15 +2,15 @@
 - Project: AI PvP FPS
 - Date: 2026-12-09
 - Status: active
-- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS, offline lobby, and `games/wolf` on a 6×6 km (+20 km vista) wilderness map with one walkable mountain range.
+- Summary: From-scratch C++17/SDL2/OpenGL engine with a 16-player FPS, offline lobby, and `games/wolf` on a 4×4 km (+20 km vista) wilderness map.
 - Live: https://github.com/taavisaft/ai-pvp-fps/releases/tag/v0.1.1
-- Done: Paldiski replaced by an empty flat 100×100 m area; old heightfield, tree scatter, forest site, shader path and ref cameras removed; world revision bumped. Compass E/W fixed to match the map (shared HUD; range is east of the river). All wolf-map trees drawn at any distance (impostor reach = whole map, 60 FPS held). Wolf map now uses lobby assets (imported spruces/elms, juniper/hazel/rose/flowers, granite rocks, stumps; rocks block the wolf) and lobby UI (ESC settings, minimap, M map, compass, K weather, J/I/F). Earlier same day: range on one side of river only, slopes 98% under 30°, 6 km play area, river, lake, reflective water. 23/23 tests pass. Uncommitted.
-- Next: Play `./build/wolf`; then snow/rock ground detail, day cycle.
+- Done: Built 2K PBR texture pipeline for `games/wolf`: baked 6× 2048×2048 terrain PBR sets (grass, forest floor, rocky dirt, mossy cliff rock, river gravel, wind-crusted snow) + 2K wolf fur diffuse/normal/ORM maps, wired `GL_TEXTURE_2D_ARRAY` + GGX PBR lighting + height-blending + triplanar cliffs + tangent-space normal mapping.
+- Next: Visually inspect `./build/wolf` across biomes (`T` teleport) and tune PBR roughness/normal strength or add bark/boulder PBR next.
 - Blockers: none
-- Needs me: Play it and say what to change.
+- Needs me: Run `./build/wolf` to verify the new 2K PBR terrain and wolf fur textures visually and check frame time.
 - Revenue impact: none
 - Type: own
 - Value: unknown
 - Deadline: none
-- Timeline: v0.1.1 released; wolf game slice 1 and wilderness map rework on 2026-12-09
+- Timeline: v0.1.1 released; wolf game slice 1, wilderness map & 2K PBR textures on 2026-12-09
 - Hours left: unknown

@@ -125,6 +125,12 @@ bool Shader::load(const char* vertPath, const char* fragPath) {
     locRockTile   = glGetUniformLocation(program, "rockTile");
     locDirtTile   = glGetUniformLocation(program, "dirtTile");
     locForestTile = glGetUniformLocation(program, "forestTile");
+    locUsePBR        = glGetUniformLocation(program, "usePBR");
+    locNormalMap     = glGetUniformLocation(program, "normalMap");
+    locOrmMap        = glGetUniformLocation(program, "ormMap");
+    locWolfAlbedoArr = glGetUniformLocation(program, "wolfAlbedoArray");
+    locWolfNrmArr    = glGetUniformLocation(program, "wolfNrmArray");
+    locHasWolfPBR    = glGetUniformLocation(program, "hasWolfPBR");
     return true;
 }
 

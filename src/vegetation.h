@@ -50,7 +50,7 @@ struct Vegetation {
 
     struct Tree { glm::vec3 pos; float scale, yaw, tint; uint8_t type=0; float interior=0; };
     static constexpr int MEADOW_DECORATED = 96;
-    static constexpr int MEADOW_SIDE = 40;
+    static constexpr int MEADOW_SIDE = 48;
     static constexpr int MEADOW_CAPACITY = 450;
     static constexpr int TRAINING_BLADE_INDICES = 24 * 3 * 6;
     static constexpr float MEADOW_DECORATED_PHASE = .88f;
@@ -136,7 +136,7 @@ struct Vegetation {
     GLsizei natureFirst[NATURE_PLANT_TYPES]{},natureCount[NATURE_PLANT_TYPES]{};
     std::array<std::vector<float>,NATURE_PLANT_TYPES> natureLit,natureShadow;
     void drawNaturePlants(bool shadow);
-    static constexpr int TRUNK_TYPES = 4;
+    static constexpr int TRUNK_TYPES = 7;   // 0-3 stumps, 4 fallen tree, 5 driftwood, 6 dead snag
     GLuint trunkVbo = 0, trunkEbo = 0, trunkTex = 0, vaoTrunk = 0, vaoTrunkShadow = 0;
     GLsizei trunkFirst[TRUNK_TYPES]{}, trunkCount[TRUNK_TYPES]{};
     std::vector<Tree> trunks;

@@ -95,6 +95,40 @@ bool MaterialLib::init() {
     return true;
 }
 
+bool MaterialLib::ensureWolfPBR() {
+    if (wolfPbrAttempted) return wolfAlbedoArray && wolfNrmArray;
+    wolfPbrAttempted = true;
+    static const char* kLayers[6] = {"grass", "forest", "dirt", "rock", "gravel", "snow"};
+    const char* exeBase = SDL_GetBasePath();
+    std::string roots[3] = {
+        std::string(exeBase ? exeBase : "") + "textures/wolf_terrain/",
+        "textures/wolf_terrain/",
+        "models/textures/wolf_terrain/"
+    };
+    SDL_free((void*)exeBase);
+    for (const std::string& root : roots) {
+        std::string aStr[6], nStr[6];
+        const char* aPtr[6];
+        const char* nPtr[6];
+        for (int i = 0; i < 6; ++i) {
+            aStr[i] = root + kLayers[i] + "_albedo.png";
+            nStr[i] = root + kLayers[i] + "_nrm.png";
+            aPtr[i] = aStr[i].c_str();
+            nPtr[i] = nStr[i].c_str();
+        }
+        GLuint a = loadTextureArrayRGBA(aPtr, 6, 2048);
+        if (!a) continue;
+        GLuint n = loadTextureArrayRGBA(nPtr, 6, 2048);
+        if (!n) { destroyTexture(a); continue; }
+        wolfAlbedoArray = a;
+        wolfNrmArray = n;
+        printf("material: loaded MAP_WOLF 2K PBR terrain arrays (6 layers)\n");
+        return true;
+    }
+    fprintf(stderr, "material: MAP_WOLF 2K PBR terrain arrays missing, using fallback\n");
+    return false;
+}
+
 void MaterialLib::bind(MaterialId id) const {
     int i = (int)id;
     if (i < 0 || i >= MAT_COUNT) return;
@@ -103,6 +137,10 @@ void MaterialLib::bind(MaterialId id) const {
 }
 
 void MaterialLib::destroy() {
+    if (wolfAlbedoArray) destroyTexture(wolfAlbedoArray);
+    if (wolfNrmArray) destroyTexture(wolfNrmArray);
+    wolfAlbedoArray = wolfNrmArray = 0;
+    wolfPbrAttempted = false;
     if(woodlandGroundTex && woodlandGroundTex!=mats[MAT_GROUND].tex)
         destroyTexture(woodlandGroundTex);
     woodlandGroundTex=0;

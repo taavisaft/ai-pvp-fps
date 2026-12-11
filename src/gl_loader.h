@@ -49,7 +49,9 @@
       X(PFNGLDELETEFRAMEBUFFERSPROC,      fps_glDeleteFramebuffers,      glDeleteFramebuffers) \
       X(PFNGLDRAWELEMENTSINSTANCEDPROC,   fps_glDrawElementsInstanced,   glDrawElementsInstanced) \
       X(PFNGLVERTEXATTRIBDIVISORPROC,     fps_glVertexAttribDivisor,     glVertexAttribDivisor) \
-      X(PFNGLDRAWBUFFERSPROC,             fps_glDrawBuffers,             glDrawBuffers)
+      X(PFNGLDRAWBUFFERSPROC,             fps_glDrawBuffers,             glDrawBuffers) \
+      X(PFNGLTEXIMAGE3DPROC,              fps_glTexImage3D,              glTexImage3D) \
+      X(PFNGLTEXSUBIMAGE3DPROC,           fps_glTexSubImage3D,           glTexSubImage3D)
 
   #define GL_DECLARE(type, name, symbol) extern type name;
   GL_CORE_FUNCS(GL_DECLARE)
@@ -93,6 +95,8 @@
   #define glDrawElementsInstanced   fps_glDrawElementsInstanced
   #define glVertexAttribDivisor     fps_glVertexAttribDivisor
   #define glDrawBuffers             fps_glDrawBuffers
+  #define glTexImage3D              fps_glTexImage3D
+  #define glTexSubImage3D           fps_glTexSubImage3D
 
   bool loadGLFunctions();
 #endif

@@ -81,6 +81,40 @@ GLuint loadTextureRGBA(const char* path) {
     return tex;
 }
 
+GLuint loadTextureArrayRGBA(const char* const* paths, int layers, int size) {
+    if (!paths || layers <= 0 || size <= 0) return 0;
+    stbi_set_flip_vertically_on_load(1);
+    GLuint tex = 0;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA8, size, size, layers, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    for (int i = 0; i < layers; ++i) {
+        int w = 0, h = 0, c = 0;
+        unsigned char* px = stbi_load(paths[i], &w, &h, &c, 4);
+        if (!px || w != size || h != size) {
+            if (px) stbi_image_free(px);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+            glDeleteTextures(1, &tex);
+            return 0;
+        }
+        glTexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1,
+                        GL_RGBA, GL_UNSIGNED_BYTE, px);
+        stbi_image_free(px);
+    }
+    glGenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    float maxAniso = 1.0f;
+    glGetFloatv(0x84FF /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, &maxAniso);
+    if (maxAniso > 8.0f) maxAniso = 8.0f;
+    glTexParameterf(GL_TEXTURE_2D_ARRAY, 0x84FE /* GL_TEXTURE_MAX_ANISOTROPY_EXT */, maxAniso);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    return tex;
+}
+
 static float fractf(float x) { return x - floorf(x); }
 
 static float smoothstepf(float a, float b, float x) {

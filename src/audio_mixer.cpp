@@ -143,12 +143,14 @@ void SDLCALL audioMixer::render(void*, Uint8* stream, int bytes) {
         }
         if (voice.pos >= voice.len) voice.active = false;
     }
+    mixMusic(out, frames);
     for (int i=0; i<frames*2; ++i) out[i] = std::clamp(out[i], -1.0f, 1.0f);
 }
 
 void audioMixer::reset() {
     for (auto& voice : voices) voice = {};
     listener = {};
+    resetMusic();
 }
 
 void audioSetListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up) {

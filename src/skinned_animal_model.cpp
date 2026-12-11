@@ -66,6 +66,12 @@ bool SkinnedAnimalModel::load(const char* folder, const char* name) {
     }
     snprintf(filename, sizeof(filename), "%s/%s/%s.png", folder, name, name);
     if (valid) texture = loadTexture(filename);
+    if (valid && texture) {
+        snprintf(filename, sizeof(filename), "%s/%s/%s_nrm.png", folder, name, name);
+        normalTex = loadTexture(filename);
+        snprintf(filename, sizeof(filename), "%s/%s/%s_orm.png", folder, name, name);
+        ormTex = loadTexture(filename);
+    }
     deformed.resize(vertices.size() * 8);
     if (!valid || !texture ||
         !mesh.create(deformed.data(), deformed.size(), indices.data(), indices.size(), true, true)) {
@@ -82,7 +88,9 @@ bool SkinnedAnimalModel::load(const char* folder, const char* name) {
 void SkinnedAnimalModel::destroy() {
     mesh.destroy();
     if (texture) glDeleteTextures(1, &texture);
-    texture = 0;
+    if (normalTex) glDeleteTextures(1, &normalTex);
+    if (ormTex) glDeleteTextures(1, &ormTex);
+    texture = normalTex = ormTex = 0;
     bones = 0;
     vertices.clear();
     deformed.clear();
@@ -140,10 +148,19 @@ void SkinnedAnimalModel::draw(Renderer& renderer, const Span* pose, const glm::v
     shader.setVec3(shader.locTint, glm::vec3(1));
     shader.setVec3(shader.locColor, glm::vec3(1));
     shader.setFloat(shader.locSpec, .03f);
+    const bool hasPbr = normalTex != 0 && ormTex != 0;
+    shader.setInt(shader.locUsePBR, hasPbr ? 1 : 0);
+    if (hasPbr) {
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_2D, normalTex);
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_2D, ormTex);
+    }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
     glBindVertexArray(mesh.vao);
     glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, nullptr);
+    if (hasPbr) shader.setInt(shader.locUsePBR, 0);
     shader.setInt(shader.locUseFacade, 0);
     shader.setInt(shader.locHasNormal, 0);
     shader.setFloat(shader.locSpec, 0.f);

@@ -35,6 +35,8 @@ void audioPlay(SoundId id, float volume = 1.0f);
 void audioSetListener(const glm::vec3& position, const glm::vec3& forward, const glm::vec3& up);
 void audioPlayAt(SoundId id, const glm::vec3& source, float gain = 1.0f);
 
+#include "audio_music.h"
+
 constexpr int FOOTSTEP_VARIANTS = 8;
 constexpr float POSITIONAL_STEP_RANGE = 32.0f;
 enum class StepSurface { Grass, Gravel, Solid };

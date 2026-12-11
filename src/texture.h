@@ -9,6 +9,8 @@ GLuint uploadTextureRGB(const unsigned char* px, int w, int h);
 GLuint loadTexture(const char* path);
 // Load an RGBA texture for alpha-tested/blended atlases such as environment decals.
 GLuint loadTextureRGBA(const char* path);
+// Load equal-sized RGBA8 files into a tileable GL_TEXTURE_2D_ARRAY with mipmaps + anisotropy.
+GLuint loadTextureArrayRGBA(const char* const* paths, int layers, int size);
 
 // Cached satellite-style map from the active heightfield, habitats, real tree
 // crowns and static geometry. GL bottom row is -Z; north (+Z) is at the top.

@@ -33,35 +33,49 @@ inline void indexProps(float half) {
         gPropColGrid.insert(gProps[i].x, gProps[i].z, i);
 }
 
-// MAP_WOLF: lobby stumps in the forest; granite on gravel bars, slopes and above the treeline.
+// MAP_WOLF: stumps, fallen mossy trees, dead snags, shoreline driftwood, and granite boulders.
 inline void buildWolfProps() {
-    static constexpr float TRUNK_H[4] = {1.13f, 1.77f, 0.86f, 1.65f};
-    const float step = 24.0f;
+    static constexpr float TRUNK_H[7] = {1.13f, 1.77f, 0.86f, 1.65f, 0.55f, 0.45f, 6.2f};
+    const float step = 18.0f;
     const int n = (int)(2.0f * WOLF_HALF / step);
     for (int iz = 0; iz < n; ++iz)
         for (int ix = 0; ix < n; ++ix) {
-            float x = -WOLF_HALF + (ix + 0.5f) * step + (mapRand(ix, iz, 81) - 0.5f) * 19.0f;
-            float z = -WOLF_HALF + (iz + 0.5f) * step + (mapRand(ix, iz, 82) - 0.5f) * 19.0f;
+            float x = -WOLF_HALF + (ix + 0.5f) * step + (mapRand(ix, iz, 81) - 0.5f) * 14.5f;
+            float z = -WOLF_HALF + (iz + 0.5f) * step + (mapRand(ix, iz, 82) - 0.5f) * 14.5f;
             WolfSite s = wolfSite(x, z);
-            if (s.h < 0.35f) continue;
+            if (s.h < 0.30f) continue;
             float gx = (terrainHeight(x + 1.5f, z) - terrainHeight(x - 1.5f, z)) / 3.0f;
             float gz = (terrainHeight(x, z + 1.5f) - terrainHeight(x, z - 1.5f)) / 3.0f;
             float slope = sqrtf(gx * gx + gz * gz);
             float forest = wolfForest(x, z);
             float yaw = mapRand(ix, iz, 85) * 6.2831853f;
-            if (forest > 0.35f && slope < 0.5f && mapRand(ix, iz, 71) < 0.20f) {
-                uint8_t type = (uint8_t)(int(mapRand(ix, iz, 74) * 3.99f));
-                float scale = 0.75f + mapRand(ix, iz, 75) * 0.50f;
-                gProps.push_back({x, s.h, z, scale, yaw, 0.85f + mapRand(ix, iz, 77) * 0.25f,
-                                  PROP_TRUNK, type, 0.52f * scale, TRUNK_H[type] * scale});
+            bool shoreBar = s.h < 2.6f && (s.river < 85.0f || s.lake < 32.0f);
+            // Bleached driftwood logs on river gravel bars and lake beach.
+            if (shoreBar && slope < 0.35f && mapRand(ix, iz, 70) < 0.14f) {
+                float scale = 0.85f + mapRand(ix, iz, 75) * 0.70f;
+                gProps.push_back({x, s.h - 0.04f, z, scale, yaw, 0.88f + mapRand(ix, iz, 77) * 0.22f,
+                                  PROP_TRUNK, 5, 0.45f * scale, TRUNK_H[5] * scale});
                 continue;
             }
-            float bar = s.h < 2.6f && (s.river < 70.0f || s.lake < 25.0f) ? 0.30f : 0.0f;
+            // Forest wood: stumps (0-3), fallen mossy windfall logs (4), standing dead snags (6).
+            if (forest > 0.25f && slope < 0.48f && mapRand(ix, iz, 71) < 0.26f) {
+                float kindR = mapRand(ix, iz, 73);
+                uint8_t type = kindR < 0.46f ? (uint8_t)(int(mapRand(ix, iz, 74) * 3.99f))
+                             : kindR < 0.84f ? 4 : 6;
+                float scale = type == 4 ? (0.85f + mapRand(ix, iz, 75) * 0.65f)
+                            : type == 6 ? (0.85f + mapRand(ix, iz, 75) * 0.55f)
+                                        : (0.75f + mapRand(ix, iz, 75) * 0.50f);
+                float colR = type == 4 ? 0.55f * scale : (type == 6 ? 0.30f * scale : 0.52f * scale);
+                gProps.push_back({x, s.h, z, scale, yaw, 0.82f + mapRand(ix, iz, 77) * 0.28f,
+                                  PROP_TRUNK, type, colR, TRUNK_H[type] * scale});
+                continue;
+            }
+            float bar = shoreBar ? 0.28f : 0.0f;
             float alpine = wolfSmooth(WOLF_TREELINE - 40.0f, WOLF_TREELINE + 120.0f, s.h);
-            float chance = 0.012f + forest * 0.05f + fminf(slope * 0.55f, 0.30f) + bar + alpine * 0.16f;
+            float chance = 0.018f + forest * 0.055f + fminf(slope * 0.55f, 0.30f) + bar + alpine * 0.18f;
             if (mapRand(ix, iz, 83) > chance) continue;
             float u = mapRand(ix, iz, 84);
-            float scale = 0.45f + u * u * (2.15f + 1.6f * alpine);
+            float scale = 0.45f + u * u * (2.25f + 1.6f * alpine);
             gProps.push_back({x, s.h - 0.06f * scale, z, scale, yaw, 0.78f + mapRand(ix, iz, 86) * 0.32f,
                               PROP_ROCK, 0, 0.88f * scale, 0.82f * scale});
         }

@@ -17,7 +17,7 @@ void Vegetation::initMeadowAtlas(const char* base) {
 
 void Vegetation::prepareMeadow() {
     if (getenv("FPS_MEADOW_GPU")) for(auto& timer:meadowTimer) timer.init();
-    const bool lobby=gMapId==MAP_LOBBY;
+    const bool lobby = lobbyAssets();
     auto upload=[lobby](GLuint& vbo,GLuint& ebo,GLsizei& count,bool far) {
         std::vector<float> verts;
         std::vector<unsigned> indices;
@@ -44,7 +44,7 @@ void Vegetation::prepareMeadow() {
         meadowFarVao=vegMakeVAO(meadowFarVbo,meadowFarEbo,meadowFarInstVbo);
     }
     meadowEnabled=getenv("FPS_NOMEADOW")==nullptr;
-    meadowSide=gMapId==MAP_LOBBY ? MEADOW_SIDE : 24;
+    meadowSide = gMapId==MAP_WOLF ? MEADOW_SIDE : (gMapId==MAP_LOBBY ? 40 : 24);
     const size_t tileCount=size_t(meadowSide*meadowSide);
     meadowRanks.resize(tileCount);
     meadowDecoratedRanks.resize(tileCount);
@@ -58,7 +58,7 @@ void Vegetation::prepareMeadow() {
     meadowDecBuf.reserve(65536);
     meadowFarBuf.reserve(262144);
     printf("[meadow] %d reserved tiles (batched 3-draw), %d m draw\n",meadowSide*meadowSide,
-           gMapId==MAP_LOBBY ? 90 : 50);
+           gMapId==MAP_WOLF ? 115 : (gMapId==MAP_LOBBY ? 90 : 50));
 }
 
 static void drawMeadowBatch(GLuint vao, GLuint vbo, GLsizei idxCount,
@@ -90,7 +90,8 @@ void Vegetation::drawMeadow(const Renderer& r, const Frustum& fr, const glm::vec
         if(!fr.aabbVisible(center,{4.0f,(t.maxY-t.minY)*.5f+plantHeight,4.0f})) continue;
         const float* ranks=meadowRanks[slot].data();
         float distance=sqrtf(dx*dx+dz*dz);
-        float density=gMapId==MAP_LOBBY ? worldMeadowDensity(distance,80.0f,.035f)
+        float density=gMapId==MAP_WOLF  ? worldMeadowDensity(distance,100.0f,.045f)
+                    : gMapId==MAP_LOBBY ? worldMeadowDensity(distance,80.0f,.035f)
                                         : worldMeadowDensity(distance);
         int count=(int)(std::lower_bound(ranks,ranks+t.count,density)-ranks);
         if(!count) continue;
@@ -128,7 +129,7 @@ void Vegetation::drawMeadow(const Renderer& r, const Frustum& fr, const glm::vec
     meadowSh.setFloat(meadowSh.locSaturation, r.saturation);
     meadowSh.setFloat(meadowSh.locHazeCool, r.hazeCool);
     meadowSh.setFloat(locGrassWind,gMapId==MAP_LOBBY ? .054f : .045f);
-    meadowSh.setFloat(locGrassRange,gMapId==MAP_LOBBY ? 105.0f : 65.0f);
+    meadowSh.setFloat(locGrassRange,gMapId==MAP_WOLF ? 125.0f : (gMapId==MAP_LOBBY ? 105.0f : 65.0f));
     glActiveTexture(GL_TEXTURE6); glBindTexture(GL_TEXTURE_2D,meadowAtlas);
     glActiveTexture(GL_TEXTURE0);
 

@@ -124,6 +124,12 @@ void Renderer::beginFrame(const glm::mat4& view, const glm::mat4& proj, const gl
     shader.setInt(shader.locRockMap, 2);
     shader.setInt(shader.locDirtMap, 3);
     shader.setInt(shader.locForestMap, 4);
+    shader.setInt(shader.locUsePBR, 0);
+    shader.setInt(shader.locNormalMap, 5);
+    shader.setInt(shader.locOrmMap, 6);
+    shader.setInt(shader.locWolfAlbedoArr, 12);
+    shader.setInt(shader.locWolfNrmArr, 13);
+    shader.setInt(shader.locHasWolfPBR, 0);
     // Shadow map (built this frame in the shadow pass) on texture unit 1.
     shader.setMat4(shader.locLightSpace, lightSpace);
     shader.setInt(shader.locShadowMap, 1);

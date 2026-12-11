@@ -218,6 +218,7 @@ void Audio::shutdown() {
     if (audioMixer::device) SDL_CloseAudioDevice(audioMixer::device);
     audioMixer::device = 0;
     audioMixer::reset();
+    audioMixer::clearMusicTracks();
 }
 
 SoundId weaponShootSound(uint8_t weaponId) {

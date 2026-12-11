@@ -170,6 +170,22 @@ int main() {
         }
         SDL_Delay(40);
         checkDirectionalMixer();
+        // Verify stereo music bus: creation, stereo separation, looping, fade-out stop.
+        {
+            audioMixer::reset();
+            float tone[16];
+            for (int i = 0; i < 8; ++i) { tone[2 * i] = 0.5f; tone[2 * i + 1] = -0.25f; }
+            int track = audioMusicCreate(tone, 8);
+            CHECK(track >= 0);
+            audioMusicPlay(0, track, 0.8f, 0.0f, true);
+            float out[32]{};
+            audioMixer::render(nullptr, reinterpret_cast<Uint8*>(out), sizeof(out));
+            CHECK(fabsf(out[0] - 0.4f) < 1e-4f && fabsf(out[1] - (-0.2f)) < 1e-4f);
+            CHECK(fabsf(out[30] - 0.4f) < 1e-4f && fabsf(out[31] - (-0.2f)) < 1e-4f); // looped
+            audioMusicStopLayer(0, 0.0f);
+            audioMixer::render(nullptr, reinterpret_cast<Uint8*>(out), sizeof(out));
+            CHECK(fabsf(out[0]) < 1e-6f && fabsf(out[1]) < 1e-6f);
+        }
         audio.shutdown();
     }
     SDL_Quit();

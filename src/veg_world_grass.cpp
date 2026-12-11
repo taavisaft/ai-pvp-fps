@@ -99,10 +99,10 @@ void Vegetation::buildWorldGrassTile(int slot, int tx, int tz) {
 
 void Vegetation::updateWorldGrass(const glm::vec3& eye) {
     int cx=(int)floorf(eye.x/5), cz=(int)floorf(eye.z/5);
-    int budget=gMapId==MAP_LOBBY ? 10 : 6;
+    int budget=gMapId==MAP_WOLF ? 16 : (gMapId==MAP_LOBBY ? 10 : 6);
     // Fill nearest rings first after spawn/teleport. At normal walking speeds
     // the outer preload ring is ready before its blades become visible.
-    const int outerRing=gMapId==MAP_LOBBY ? 19 : 11;
+    const int outerRing=gMapId==MAP_WOLF ? 23 : (gMapId==MAP_LOBBY ? 19 : 11);
     for(int ring=0;ring<=outerRing && budget>0;++ring)
         for(int dz=-ring;dz<=ring && budget>0;++dz)
             for(int dx=-ring;dx<=ring && budget>0;++dx) {

@@ -48,6 +48,13 @@ struct Shader {
     GLint  locRockTile = -1;   // world meters per rock repeat
     GLint  locDirtTile = -1;   // world meters per dirt repeat
     GLint  locForestTile=-1;   // world meters per forest-floor repeat
+    // PBR material maps (unit 5 = normalMap, unit 6 = ormMap) and MAP_WOLF 2K arrays (units 12, 13)
+    GLint  locUsePBR         = -1;
+    GLint  locNormalMap      = -1;
+    GLint  locOrmMap         = -1;
+    GLint  locWolfAlbedoArr  = -1;
+    GLint  locWolfNrmArr     = -1;
+    GLint  locHasWolfPBR     = -1;
 
     bool load(const char* vertPath, const char* fragPath);
     void use() const;

@@ -27,8 +27,12 @@ struct MaterialLib {
     GLuint   forestGroundTex = 0;      // original forest-floor photograph
     GLuint   woodlandGroundTex = 0;    // lobby moss/needles/leaves/soil atlas
     GLuint   trainingGroundTex = 0;    // separate meadow trial; online map unchanged
+    GLuint   wolfAlbedoArray = 0;      // MAP_WOLF 2K PBR albedo+height array (6 layers)
+    GLuint   wolfNrmArray = 0;         // MAP_WOLF 2K PBR normalXY+rough+AO array (6 layers)
+    bool     wolfPbrAttempted = false;
 
     bool init();                       // image textures if present, else procedural
+    bool ensureWolfPBR();              // lazy-load MAP_WOLF 2K PBR terrain arrays
     void bind(MaterialId id) const;    // texture unit 0
     void destroy();
 };

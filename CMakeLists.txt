@@ -87,6 +87,7 @@ set(ENGINE_SOURCES
     src/lobby.cpp
     src/audio.cpp
     src/audio_mixer.cpp
+    src/audio_music.cpp
     src/footsteps.cpp
     src/footstep_sound.cpp)
 
@@ -178,7 +179,7 @@ if(BUILD_TESTING)
     target_link_libraries(khrushchevka_tests PRIVATE glm::glm)
     add_test(NAME khrushchevka COMMAND khrushchevka_tests)
     add_executable(footsteps_tests tests/footsteps_tests.cpp src/footstep_sound.cpp
-        src/audio.cpp src/audio_mixer.cpp src/footsteps.cpp src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
+        src/audio.cpp src/audio_mixer.cpp src/audio_music.cpp src/footsteps.cpp src/physics.cpp src/tree_scatter.cpp src/khrushchevka.cpp src/khrushchevka_details.cpp)
     target_include_directories(footsteps_tests PRIVATE src)
     target_link_libraries(footsteps_tests PRIVATE SDL2::SDL2 glm::glm)
     add_test(NAME footsteps COMMAND footsteps_tests)

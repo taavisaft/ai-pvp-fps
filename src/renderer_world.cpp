@@ -73,6 +73,14 @@ void Renderer::drawTerrain(const Frustum& fr, const glm::vec3& eye) {
         if (veg.landscapeSun != sunDir) veg.bakeLandscape(sunDir);
         glBindTexture(GL_TEXTURE_2D, veg.landscapeTex);
         shader.setFloat(landscapeHalfLoc, gArenaHalf);
+        bool wolfPbr = (gMapId == MAP_WOLF) && materials.ensureWolfPBR();
+        shader.setInt(shader.locHasWolfPBR, wolfPbr ? 1 : 0);
+        if (wolfPbr) {
+            glActiveTexture(GL_TEXTURE12);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, materials.wolfAlbedoArray);
+            glActiveTexture(GL_TEXTURE13);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, materials.wolfNrmArray);
+        }
     }
     glActiveTexture(GL_TEXTURE0);
     active->setFloat(active->locRockTile, materials.mats[MAT_ROCK].tile);

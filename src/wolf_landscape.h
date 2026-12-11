@@ -225,14 +225,17 @@ inline float wolfForest(float x, float z) {
     return terrClamp01(d);
 }
 
-// Lobby tree set: imported spruces (8, 9) dominate; elms (10-16) along water and edges.
+// Lobby tree set: imported spruces (8, 9) in boreal/subalpine forest; elms (10-16) along water and edges.
 inline int wolfTreeType(float x, float z, float forest) {
     unsigned n = unsigned(int(floorf(x * 8.0f))) * 374761393u + unsigned(int(floorf(z * 8.0f))) * 668265263u;
     n = (n ^ (n >> 13)) * 1274126177u;
     n ^= n >> 16;
     float r = float(n % 1000u) * 0.001f;
-    float stand = terrValueNoise(x * 0.012f + 77.0f, z * 0.012f - 41.0f);
-    float leaf = 0.06f + 0.50f * (1.0f - forest) * wolfSmooth(0.45f, 0.70f, stand);
+    WolfSite s = wolfSite(x, z);
+    float stand = terrValueNoise(x * 0.0085f + 77.0f, z * 0.0085f - 41.0f);
+    bool riparian = s.river < 175.0f || s.lake < 85.0f;
+    float leaf = (riparian ? 0.42f : 0.08f) + 0.48f * (1.0f - forest) * wolfSmooth(0.38f, 0.68f, stand);
+    if (s.h > WOLF_TREELINE - 65.0f) leaf *= 0.15f;
     if (r < leaf) return 10 + int((n >> 10) % 7u);
     return 8 + int((n >> 10) % 2u);
 }
